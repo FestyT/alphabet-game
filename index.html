@@ -32,6 +32,7 @@ button{min-height:44px;border:0;border-radius:14px;cursor:pointer}
 <style>
 #stage{position:fixed;inset:0;touch-action:none;overflow:hidden}
 #room{position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform-origin:0 0}
+#sheet{position:absolute;left:0;top:0;width:100%;height:100%;display:none;transform-origin:0 0;will-change:transform}
 #world{position:absolute;inset:0;width:100%;height:100%;display:block}
 #world text{font-family:Fredoka,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;pointer-events:none}
 .letter{cursor:pointer;outline:none}
@@ -60,6 +61,7 @@ button{min-height:44px;border:0;border-radius:14px;cursor:pointer}
 </style>
 <main id="stage">
   <canvas id="room" aria-hidden="true"></canvas>
+  <canvas id="sheet" aria-hidden="true"></canvas>
   <svg id="world" role="group" aria-label="Alphabet. Tap a letter."></svg>
   <div id="show" hidden>
     <div id="card"><div id="pic"></div></div>
@@ -360,6 +362,28 @@ function hole(ch){
 }
 
 // ---- the scene ----
+// A flat picture of the letters and sign, used for the wide part of the zoom. Moving one picture is far lighter than redrawing 78 outlined words every frame, which made some computers stutter.
+const iPhone=/iPhone|iPod/.test(navigator.userAgent);
+let ops=[],bow=null,sheetKey='',sharp=0;
+function paintSheet(){
+  const key=[WW,HH,devicePixelRatio,wide('Aa'),data.song[0].w].join();if(iPhone||key===sheetKey||!bow||!WW)return;
+  try{const c=$('sheet'),d=devicePixelRatio||1,r=Math.min(d*2.5,Math.sqrt(8e6/(WW*HH)));c.width=Math.round(WW*r);c.height=Math.round(HH*r);
+    const g=c.getContext('2d'),q=document.createElement('canvas').getContext('2d'),both=(g,t,x,y,em,o,k,a)=>{g.font=`600 ${em}px ${FONT}`;g.textAlign=a==='middle'?'center':'left';g.lineJoin=g.lineCap='round';g.fillStyle=g.strokeStyle=k;g.lineWidth=em*o;g.strokeText(t,x,y);g.fillText(t,x,y)};g.scale(r,r);
+    const put=([t,x,y,em,k,o,a])=>{const w=(wide(t)+1)*em,h=em*1.9,l=(a==='middle'?x-w/2:x-em*.5),u=y-em*1.25;q.canvas.width=Math.ceil(w*r);q.canvas.height=Math.ceil(h*r);q.setTransform(r,0,0,r,-l*r,-u*r);both(q,t,x+em*.035,y+em*.075,em,o,'#04191f',a);g.globalAlpha=.38;g.drawImage(q.canvas,l,u,q.canvas.width/r,q.canvas.height/r);g.globalAlpha=1;both(g,t,x,y,em,o,INK,a);g.fillStyle=k;g.fillText(t,x,y)};
+    put(ops[0]);const{a,ly,tw,th,fs,cs}=bow,bar=()=>{g.beginPath();g.moveTo(a+th/2,ly);g.lineTo(a+tw-th/2,ly);g.arc(a+tw-th/2,ly+th/2,th/2,-Math.PI/2,Math.PI/2);g.lineTo(a+th/2,ly+th);g.arc(a+th/2,ly+th/2,th/2,Math.PI/2,Math.PI*1.5);g.closePath()};
+    bar();g.fillStyle=g.strokeStyle=INK;g.lineWidth=fs*.13;g.fill();g.stroke();const b=g.createLinearGradient(0,ly,0,ly+th);cs.forEach((k,i)=>{b.addColorStop(i/5,k);b.addColorStop((i+1)/5,k)});g.fillStyle=b;g.fill();
+    ops.slice(1).forEach(put);sharp=r/d;sheetKey=key;
+  }catch{sharp=0}
+}
+// Shows the flat picture while it is still sharp, then the real letters, and only those on screen.
+function letters(s,x,y){
+  if(iPhone)return void $('cam')?.setAttribute('transform',`translate(${x} ${y}) scale(${s})`); // already smooth there
+  const flat=sharp>1&&s<=sharp*1.15,c=$('sheet');c.style.display=flat?'block':'none';world.style.visibility=flat?'hidden':'';
+  if(flat)return void(c.style.transform=`translate(${x}px,${y}px) scale(${s})`);
+  $('cam')?.setAttribute('transform',`translate(${x} ${y}) scale(${s})`);
+  for(const g of world.querySelectorAll('.letter')){const p=pos[g.dataset.k],l=p?p.x-p.em*.3:0,t=p?p.y-p.em*1.1:0,w=p?p.em*2.6:WW,h=p?p.em*1.6:bow.end;g.style.display=l*s+x>WW||(l+w)*s+x<0||t*s+y>HH||(t+h)*s+y<0?'none':''}
+}
+const settle=()=>{$('sheet').style.display='none';world.style.visibility='';$('cam')?.removeAttribute('transform');for(const g of world.querySelectorAll('.letter'))g.style.display='';room.style.transform=''};
 const world=$('world'),room=$('room');let WW=0,HH=0,pos={},busy=false,wall=null,shot='';
 function draw(){
   WW=$('stage').clientWidth;HH=$('stage').clientHeight;if(!WW||!HH)return;
@@ -367,7 +391,7 @@ function draw(){
   if(shot!==size){wall=Room.paint(room,WW,HH,land);shot=size}
   const esc=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`),n1=v=>v.toFixed(2);
   // one word: soft shadow, dark outline, colour on top. Holes stay clear, so the room shows through.
-  const word=(t,x,y,em,c,o,a='start')=>{const p=`text-anchor="${a}" font-size="${n1(em)}"`;return`<text x="${n1(x+em*.035)}" y="${n1(y+em*.075)}" ${p} fill="#04191f" stroke="#04191f" stroke-width="${n1(em*o)}" opacity=".38">${t}</text><text x="${n1(x)}" y="${n1(y)}" ${p} fill="${INK}" stroke="${INK}" stroke-width="${n1(em*o)}">${t}</text><text x="${n1(x)}" y="${n1(y)}" ${p} fill="${c}">${t}</text>`};
+  ops=[];const word=(t,x,y,em,c,o,a='start')=>{ops.push([t,x,y,em,c,o,a]);const p=`text-anchor="${a}" font-size="${n1(em)}"`;return`<text x="${n1(x+em*.035)}" y="${n1(y+em*.075)}" ${p} fill="#04191f" stroke="#04191f" stroke-width="${n1(em*o)}" opacity=".38">${t}</text><text x="${n1(x)}" y="${n1(y)}" ${p} fill="${INK}" stroke="${INK}" stroke-width="${n1(em*o)}">${t}</text><text x="${n1(x)}" y="${n1(y)}" ${p} fill="${c}">${t}</text>`};
   pos={};let o='<g id="cam" font-weight="600" stroke-linejoin="round" stroke-linecap="round">';
   // the sign: as wide as its words, with rainbow stripes under it
   const t=data.song[0].w||'Alphabet song';let fs=(land?34:38)*u*LOOK.sign/100;fs=Math.min(fs,(WW-16*u)/(wide(t)+.24));
@@ -384,6 +408,7 @@ function draw(){
       o+=`<g class="letter" data-k="${k}" tabindex="0" role="button" aria-label="Letter ${k}"><rect class="hit" x="${n1(x-g*em/2)}" y="${n1(y-em*.27-pitch/2)}" width="${n1((ws[j]+g)*em)}" height="${n1(pitch)}" rx="${n1(em*.12)}" fill="transparent"/><g class="in">${word(k,x,y,em,c,.11)}${word(k.toLowerCase(),x+wide(k)*em,y,em,c,.11)}</g></g>`;
       x+=(ws[j]+g)*em})});
   world.setAttribute('viewBox',`0 0 ${WW} ${HH}`);world.innerHTML=o+'</g>';
+  bow={a,ly,tw,th,fs,cs,end};setTimeout(paintSheet,60);
 }
 // The lettering is measured again once the font has arrived.
 document.fonts?.load(`600 40px Fredoka`,'Aa').then(()=>{for(const k in holes)delete holes[k];const go=()=>busy?setTimeout(go,300):draw();go()}).catch(()=>{});
@@ -393,7 +418,7 @@ const show=$('show'),vid=$('vid'),card=$('card'),still=matchMedia('(prefers-redu
 function frame(k,t){
   const p=pos[k],a=hole(k),X=p.x+a.x*p.em,Y=p.y+a.y*p.em,r=a.r*p.em,full=Math.hypot(WW,HH)*.56/r,top=Math.min(full,40),sm=(a,b)=>{const v=Math.min(1,Math.max(0,(t-a)/(b-a)));return v*v*(3-2*v)};
   const e=t<.5?4*t*t*t:1-((-2*t+2)**3)/2,s=Math.exp(Math.log(top)*e),qx=X+(WW/2-X)*e,qy=Y+(HH/2-Y)*e;
-  $('cam')?.setAttribute('transform',`translate(${qx-s*X} ${qy-s*Y}) scale(${s})`);room.style.transform=`translate(${qx-s*X}px,${qy-s*Y}px) scale(${s})`;
+  letters(s,qx-s*X,qy-s*Y);room.style.transform=`translate(${qx-s*X}px,${qy-s*Y}px) scale(${s})`;
   if(t>=1){show.style.clipPath=vid.style.transform=card.style.transform='none';return}
   // the opening follows the letter's own hole, then widens past it at the end of the zoom
   const g=(a.open?1:sm(0,.14))*(1+(full/top-1)*sm(.42,1))*p.em*s;
@@ -471,7 +496,7 @@ async function play(k,s=pick(k)){
   }
   vid.pause();try{speechSynthesis.cancel()}catch{}
   draw();await zoom(k,1,0);
-  show.hidden=true;vid.onloadedmetadata=vid.onseeked=null;vid.removeAttribute('src');vid.load();free(k);prep(k);stop=null;$('gate').hidden=false;$('cam')?.removeAttribute('transform');room.style.transform='';
+  show.hidden=true;vid.onloadedmetadata=vid.onseeked=null;vid.removeAttribute('src');vid.load();free(k);prep(k);stop=null;$('gate').hidden=false;settle();
   busy=false;nudge();
 }
 // ---- the sign: the letters dance while the song plays. Other taps wait; tapping the sign again stops it. ----
@@ -682,7 +707,7 @@ if(apple)$('how').textContent='In Safari, tap Share, then Add to Home Screen. Op
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});
 $('install').onclick=async()=>{ask?.prompt();await ask?.userChoice;ask=null;$('install').hidden=true};
 addEventListener('appinstalled',()=>{$('inst').hidden=true});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet. Version 9.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet. Version 10.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
 else $('off').textContent='This browser cannot play offline.';
 
 (async()=>{

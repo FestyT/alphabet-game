@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alphabet hills</title>
+<meta name="description" content="Tap a letter, zoom through its window.">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data: 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' blob:; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0d3b4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Alphabet">
+<style>
+:root{color-scheme:dark;--night:#0d3b4a;--panel:#0f4454;--line:#2c6675;--ink:#f4fbf6;--soft:#b9d6d8;--lamp:#fff0a3;--coral:#ff7a66}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--night);color:var(--ink);font:500 17px/1.45 Fredoka,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:14px;cursor:pointer}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;touch-action:none;overflow:hidden}
+#room{position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform-origin:0 0}
+#world{position:absolute;inset:0;width:100%;height:100%;display:block}
+#world text{font-family:Fredoka,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;pointer-events:none}
+.letter{cursor:pointer;outline:none}
+.letter:focus-visible .hit{stroke:var(--lamp);stroke-width:3}
+.in{transform-box:fill-box;transform-origin:50% 100%}
+.hop .in{animation:hop .9s ease}
+@keyframes wig{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-3%)}}
+.sing .letter:not(.hop) .in{animation:wig .84s ease-in-out infinite}
+.sing .letter:nth-of-type(2n):not(.hop) .in{animation-delay:-.42s}
+@keyframes hop{0%,100%{transform:none}15%{transform:scale(1.1,.86)}45%{transform:translateY(-14%) scale(.96,1.05)}75%{transform:scale(1.06,.93)}}
+#show{position:absolute;inset:0;overflow:hidden;background:var(--c)}
+#show video{position:absolute}
+#card{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;color:#0d3b4a;text-align:center;padding:20px 20px 90px}
+#pic{font-size:min(44vmin,260px);line-height:1.1}
+.wait{animation:wait 1.1s ease-in-out infinite}
+@keyframes wait{50%{transform:scale(1.12)}}
+#capt{position:absolute;isolation:isolate;padding:.35em .7em;white-space:nowrap;color:#fff;font-weight:600;line-height:1.15;pointer-events:none}
+#capt::before{content:attr(data-t);position:absolute;left:.7em;top:.35em;z-index:-1;color:#0d3b4a;-webkit-text-stroke:var(--o) #0d3b4a;text-shadow:0 .05em .16em #0000008c}
+#emo{position:absolute;display:grid;place-items:center;line-height:1;text-shadow:0 .03em .09em #00000080;pointer-events:none;animation:sway 1.4s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+#home{position:absolute;left:14px;top:14px;width:56px;height:56px;border-radius:50%;background:#0d3b4acc;display:grid;place-items:center;padding:0}
+#gate{position:absolute;right:10px;bottom:10px;width:48px;height:48px;border-radius:50%;background:#0a2f3bcc;display:grid;place-items:center;padding:0;touch-action:none}
+#gate circle{stroke-dasharray:132;stroke-dashoffset:132}
+#gate.hold circle{stroke-dashoffset:0;transition:stroke-dashoffset 1.5s linear}
+#tip{position:absolute;right:66px;bottom:16px;background:#0a2f3b;padding:6px 14px;border-radius:14px;font-size:15px}
+</style>
+<main id="stage">
+  <canvas id="room" aria-hidden="true"></canvas>
+  <svg id="world" role="group" aria-label="Alphabet. Tap a letter."></svg>
+  <div id="show" hidden>
+    <div id="card"><div id="pic"></div></div>
+    <video id="vid" playsinline preload="auto"></video>
+    <div id="capt"></div>
+    <div id="emo" aria-hidden="true" hidden></div>
+    <button id="home" aria-label="Back to the letters"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 5 8 14l9 9"/></svg></button>
+  </div>
+  <button id="gate" aria-label="Grown-ups: press and hold"><svg width="48" height="48" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="21" stroke="#fff0a3" stroke-width="4" transform="rotate(-90 24 24)"/><path d="M15 18h18M15 24h18M15 30h18" stroke="#b9d6d8" stroke-width="3" stroke-linecap="round"/></svg></button>
+  <div id="tip" role="status" hidden>Hold for grown-ups</div>
+</main>
+
+<style>
+#setup{position:fixed;inset:0;background:var(--night);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#setup header{position:sticky;top:0;z-index:2;background:var(--night);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+#setup h1{font-size:24px;line-height:1.1;margin:0}
+#count{color:var(--soft);font-size:15px}
+.go{background:var(--lamp);color:#0d3b4a;font-weight:600;padding:0 20px;flex:none}
+#setup .body{max-width:760px;margin:auto;padding:14px 16px 60px}
+.box{background:var(--panel);border-radius:18px;padding:16px;margin:0 0 18px}
+.box h2{margin:0 0 4px;font-size:20px;line-height:1.2}.box p{margin:0 0 12px;color:var(--soft)}.box p:last-child{margin:10px 0 0}
+#state{color:var(--soft);margin:0 0 12px}
+#state.bad{color:#ffc2b6}
+section.l{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+section.l h2{margin:0;font-size:38px;line-height:1;text-align:center}
+.slot{margin-bottom:12px}
+.slot input{width:100%;height:44px;font-size:17px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px;-webkit-user-select:text;user-select:text}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.acts button{padding:0 14px;background:var(--panel);font-size:16px}
+.acts .add{background:var(--coral);color:#2b0d08;font-weight:600}
+.more{background:none;color:var(--lamp);padding:0 4px;text-align:left}
+.note{font-size:14px;color:var(--soft);margin:6px 0 0}
+</style>
+<div id="setup" hidden>
+  <header><div><h1>Grown-ups</h1><div id="count"></div></div><button class="go" id="done">Play</button></header>
+  <div class="body">
+    <p id="state" role="status">Opening your saved videos…</p>
+    <div class="box" id="inst" hidden>
+      <h2>First, add this to the Home Screen</h2>
+      <p id="how">In the browser menu, choose Add to Home screen or Install app. Then open it from the new icon.</p>
+      <button class="go" id="install" hidden>Install</button>
+    </div>
+    <div class="box">
+      <h2>Load videos</h2>
+      <p>Choose the zip you were sent. It is copied onto this device and never uploaded. Loading a new zip replaces what is here.</p>
+      <button class="go" id="load">Choose the zip</button>
+      <p id="loadnote" role="status" hidden></p>
+      <p id="off"></p>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+<input type="file" id="zipfile" multiple hidden aria-label="Choose the zip">
+<input type="file" id="file" accept="video/*" hidden aria-label="Choose a video">
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const K=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+// Red, orange, yellow, green, blue, purple, pink. MIX gives each letter its color, A to Z. It was searched for so that no color lines up in a column or touches itself, upright or sideways, and warm and cool are spread over every part of the screen.
+const C=['#ff6f61','#ffab3d','#ffe45e','#6fe3a5','#62cbff','#ad8dff','#ff9bcb'],MIX='01306254346215032641536415',tint=k=>C[MIX[K.indexOf(k)]];
+
+// Starter words. The pictures stand in until a real video is added.
+const W={A:'Apple 🍎,Ant 🐜',B:'Ball ⚽️,Banana 🍌',C:'Cat 🐱,Car 🚗',D:'Dog 🐶,Duck 🦆',E:'Egg 🥚,Elephant 🐘',F:'Fish 🐟,Flower 🌸',G:'Grapes 🍇,Goat 🐐',H:'Hat 🎩,Horse 🐴',I:'Ice cream 🍦,Igloo 🧊',J:'Juice 🧃,Jeans 👖',K:'Key 🔑,Kite 🪁',L:'Lemon 🍋,Leaf 🍃',M:'Moon 🌙,Milk 🥛',N:'Nose 👃,Nest 🪺',O:'Orange 🍊,Octopus 🐙',P:'Pizza 🍕,Pig 🐷',Q:'Queen 👸,Quiet 🤫',R:'Rainbow 🌈,Rabbit 🐰',S:'Sock 🧦,Sun ☀️',T:'Train 🚂,Tree 🌳',U:'Umbrella ☂️,Up ⬆️',V:'Violin 🎻,Van 🚐',W:'Water 💧,Watermelon 🍉',X:'X-ray 🩻,Xylophone 🎶',Y:'Yo-yo 🪀,Yellow 💛',Z:'Zebra 🦓,Zipper 🤐'};
+const PIC={},data={};
+for(const k of K)data[k]=W[k].split(',').map((s,i)=>{const m=s.match(/^(.*?)(?: ([^\w\s-]+))?$/);if(m[2])PIC[m[1].toLowerCase()]=m[2];return{id:k+i,w:m[1]}});
+// The emoji shown beside a video, by word. A word that is not here or in the starter words shows no emoji.
+for(const s of 'armpit 💪,book 📖,baby 👶,balancing 🤸,chin 🧑‍🦰,crate 📦,doorknob 🚪,dress 👗,eyes 👀,ears 👂,fork 🍴,forehead 🧑‍🦲,glasses 👓,grass 🌱,headphones 🎧,ice 🧊,ice cold 🥶,kiss 💋,logs 🪵,mouth 👄,magnatiles 🧲,outside 🌳,pee poo 💩,peanut butter 🥜,picture 🖼️,pumpkin 🎃,question ❓,remote 📺,spoon 🥄,shirt 👕,scissors ✂️,santa 🎅,toothbrush 🪥,teeth 🦷,wagon 🛞,yoto 📻,vacuum 🧹,vegetables 🥦,volcano 🌋,volleyball 🏐,vase 🏺,vest 🦺,zoo 🦁,zero 0️⃣,zucchini 🥒,zip 🤐,happy 😃,jump 🏃‍♀️‍➡️,applesauce 🍎,vulture 🦅,video 🎥,zebra 🦓'.split(',')){const i=s.lastIndexOf(' ');PIC[s.slice(0,i)]=s.slice(i+1)}
+// An older device may not have a newer emoji. Better none than an empty box.
+const known={},drawn=e=>{const c=document.createElement('canvas'),g=c.getContext('2d');c.width=c.height=40;g.font='28px sans-serif';g.fillText(e,2,30);return[c.toDataURL(),g.measureText(e).width]};
+const emojiOf=s=>s.e||PIC[(s.w||'').toLowerCase()]||'';
+const works=e=>{if(!(e in known))try{const[a,w]=drawn(e);known[e]=a!==drawn('\u{1FAFF}')[0]&&w<drawn('🍎')[1]*1.5}catch{known[e]=true}return known[e]};
+const emoji=s=>{const e=emojiOf(s);return[e,e.replace('\u200d➡️','')].find(v=>v&&works(v))||''}; // the runner facing right is newer than the plain runner
+
+data.song=[{id:'song',w:'My Alphabet'}];
+const ALL=['song',...K],starter=JSON.parse(JSON.stringify(data));
+const take=o=>{for(const k of ALL)if(Array.isArray(o[k])&&o[k].length){const v=o[k].map(s=>({...s}));data[k]=v}};
+// Each letter has a list of videos. A tap takes the next from a shuffled pile, so all get a turn and none plays twice in a row.
+const pile={},last={};
+function pick(k){
+  const v=data[k].filter(s=>s.a),got=v.filter(s=>urls[s.a]),l=got.length?got:v.length?v:data[k];let p=(pile[k]||[]).filter(s=>l.includes(s));
+  if(!p.length){p=[...l];for(let i=p.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[p[i],p[j]]=[p[j],p[i]]}if(p.length>1&&p.at(-1)===last[k])p.unshift(p.pop())}
+  last[k]=p.pop();pile[k]=p;return last[k];
+}
+
+// ---- everything lives in this browser's own storage on this device ----
+const idb=new Promise((r,no)=>{const q=indexedDB.open('alphabet',1);q.onupgradeneeded=()=>{q.result.createObjectStore('clips');q.result.createObjectStore('meta')};q.onsuccess=()=>r(q.result);q.onerror=()=>no(q.error)});idb.catch(()=>{});
+const tx=async(store,mode,fn)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||q?.error||Error('Storage is not available.'))})};
+let serial=0;const putClip=async b=>{const id='c'+Date.now()+'-'+serial++;await tx('clips','readwrite',s=>s.put(b,id));return id};
+const delClip=id=>tx('clips','readwrite',s=>s.delete(id)).catch(()=>{});
+const loadClip=async a=>{const b=await tx('clips','readonly',o=>o.get(a));if(!b)throw Error('missing');return b};
+// ---- clips in memory: a video only ever plays from a complete copy ----
+const urls={},getting={};
+const clip=a=>urls[a]?Promise.resolve(urls[a]):getting[a]??=loadClip(a).then(b=>urls[a]??=URL.createObjectURL(b)).finally(()=>{delete getting[a]});
+async function warm(){ // one video for every letter first, then the rest
+  const l=ALL.map(k=>data[k].filter(s=>s.a)),q=[];for(let n=0;l.some(v=>v[n]);n++)for(const v of l)if(v[n])q.push(v[n].a);
+  const go=async()=>{for(let a;a=q.shift();){try{await clip(a)}catch{}if(!$('setup').hidden)tally()}};
+  await Promise.all([go(),go(),go()]);
+}
+
+// ---- the room: a Florida room, modelled in feet and drawn once per screen size ----
+const Room=(()=>{
+const S={view:'land',tog:{color:true,solid:true,fans:true,plants:true},
+  room:{W:31.5,D:21,H:12.5,fs:116,bs:93,cz:15.25,gap:4.5,bz:8,ds:120,fic:7.67,palm:6.92,rw:15,rd:9.5,rz:9.25,rr:90,lx:80},
+  cam:{land:{z:22.5,y:8,f:105,t:-38,p:6},port:{z:21,y:7.4,f:58,t:16,p:0}}};
+const cam=()=>S.cam[S.view];
+// ---- geometry, in feet. x: left-right from centre, y: up, z: out from the window wall ----
+let T=[],TC=[],L=[],LC=[],GT=[],F=[],K=[1,1,1],MT=0,CL=true,M={x:0,z:0,a:0,s:1};
+// colour and material: 1 terrazzo, 2/3 brick, 4 fish bowl, 5/6 roladin, 7 ceiling boards, 8 rug, 9 glowing
+const col=(h,m=0)=>{K=[h>>16&255,h>>8&255,h&255].map(v=>v/255);MT=m};
+const at=(x,z,a=0,s=1)=>M={x,z,a,s};
+const P=(x,y,z)=>{const c=Math.cos(M.a),s=Math.sin(M.a);x*=M.s;y*=M.s;z*=M.s;return[M.x+x*c+z*s,y,M.z-x*s+z*c]};
+const lightOf=n=>.60+.26*Math.max(0,n[1])+.17*n[2]-.10*Math.max(0,-n[1])+.07*n[0];
+function quad(a,b,c,d,k=1){const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1;n=n.map(q=>q/l);const g=lightOf(n)*k,m=MT===2&&Math.abs(n[2])>Math.abs(n[0])?3:MT;for(const p of[a,b,c,a,c,d]){T.push(p[0],p[1],p[2],g);TC.push(K[0],K[1],K[2],m)}}
+const tri=(a,b,c,g)=>{for(const p of[a,b,c]){T.push(p[0],p[1],p[2],g);TC.push(K[0],K[1],K[2],MT)}}
+const line=(a,b,k=.22)=>{L.push(...a,k,...b,k);const f=.42+k*.45;for(let i=0;i<2;i++)LC.push(K[0]*f,K[1]*f,K[2]*f,0)};
+function hex(p,k=1,e=.22){for(const[a,b,c,d]of[[4,5,7,6],[1,0,2,3],[5,1,3,7],[0,4,6,2],[6,7,3,2],[0,1,5,4]])quad(p[a],p[b],p[c],p[d],k);if(e!==null)for(const[a,b]of[[0,1],[1,3],[3,2],[2,0],[4,5],[5,7],[7,6],[6,4],[0,4],[1,5],[2,6],[3,7]])line(p[a],p[b],e)}
+const box=(x0,x1,y0,y1,z0,z1,k=1,e=.22)=>hex([0,1,2,3,4,5,6,7].map(i=>P(i&1?x1:x0,i&2?y1:y0,i&4?z1:z0)),k,e);
+const rod=(x0,y0,z0,x1,y1,z1,r=.035)=>{const v=Math.abs(y1-y0)>Math.hypot(x1-x0,z1-z0),h=Math.abs(x1-x0)>Math.abs(z1-z0);const q=(x,y,z)=>v?[[-r,0,-r],[r,0,-r],[r,0,r],[-r,0,r]].map(o=>P(x+o[0],y,z+o[2])):h?[[0,-r,-r],[0,r,-r],[0,r,r],[0,-r,r]].map(o=>P(x,y+o[1],z+o[2])):[[-r,-r,0],[r,-r,0],[r,r,0],[-r,r,0]].map(o=>P(x+o[0],y+o[1],z));const a=q(x0,y0,z0),b=q(x1,y1,z1);for(let i=0;i<4;i++){const j=(i+1)%4;quad(a[i],a[j],b[j],b[i],1.28)}line(P(x0,y0,z0),P(x1,y1,z1),.45)};
+const ring=(y,r,n=20)=>Array.from({length:n},(_,i)=>{const a=i*2*Math.PI/n;return P(r*Math.cos(a),y,r*Math.sin(a))});
+function lathe(pr,k=1,n=20,e=.3){for(let i=0;i<pr.length-1;i++){const a=ring(pr[i][0],pr[i][1],n),b=ring(pr[i+1][0],pr[i+1][1],n);for(let j=0;j<n;j++){const m=(j+1)%n;quad(a[j],b[j],b[m],a[m],k)}}if(e!==null)for(const[y,r]of pr)if(r>.05){const a=ring(y,r,n);for(let j=0;j<n;j++)line(a[j],a[(j+1)%n],e)}}
+const foot=(name,x0,x1,z0,z1,round)=>F.push({name,p:round?null:[P(x0,0,z0),P(x1,0,z0),P(x1,0,z1),P(x0,0,z1)],c:round?P(0,0,0):null,r:round?x1*M.s:0});
+
+function vine(at3,w,h){ // ivy scroll under the seats; at3(u,v) gives a point on the panel
+  let p=null;const go=q=>{if(p){const[a,b]=p,[c,d]=q,n=Math.hypot(c-a,d-b)||1,x=-(d-b)/n*.016,y=(c-a)/n*.016;quad(at3(a+x,b+y),at3(c+x,d+y),at3(c-x,d-y),at3(a-x,b-y),1.2)}p=q};
+  for(let i=0;i<=12;i++){const t=i*Math.PI/6;go([w/2+Math.cos(t)*h*.34,h/2+Math.sin(t)*h*.34])}
+  for(const s of[-1,1]){p=null;for(let i=0;i<=16;i++){const u=i/16;go([w/2+s*(h*.1+w*.44*u),h/2+h*.32*Math.sin(u*9)*(1-.2*u)])}
+    for(const[u,v]of[[.34,.62],[.55,.36],[.78,.64],[.97,.42]]){const x=w/2+s*w*.44*u,y=h*v,l=h*.36;tri(at3(x,y),at3(x+s*l*.5,y+l*.55),at3(x+s*l*1.2,y-l*.05),1);tri(at3(x,y),at3(x+s*l*1.2,y-l*.05),at3(x+s*l*.4,y-l*.5),1.05)}}}
+function seat(l,r){ // one 2.2 ft module; the back is on -z, it faces +z
+  const w=1.1,d=1.1,h=1.02,b=2.68;col(0xf4f1e8);
+  for(const s of[-1,1]){rod(s*w,0,d,s*w,h,d);rod(s*w,0,-d-.1,s*w,h,-d);rod(s*w,h,-d,s*w,b,-d-.42);rod(s*w,h,-d,s*w,h,d);rod(s*w,h-.38,-d,s*w,h-.38,d,.025);if(s<0?l:r){rod(s*w,h,d-.1,s*w,1.8,d-.1);rod(s*w,1.8,d-.1,s*w,1.8,-d-.2,.045)}vine((u,v)=>P(s*w,h-.37+v,-d+u),2*d,.36)}
+  for(const z of[-d,d]){rod(-w,h,z,w,h,z);rod(-w,h-.38,z,w,h-.38,z,.025);vine((u,v)=>P(-w+u,h-.37+v,z),2*w,.36)}
+  rod(-w,b,-d-.42,w,b,-d-.42);for(let k=1;k<6;k++)rod(-w+k*w/3,h,-d,-w+k*w/3,b,-d-.42,.02);
+  col(0x1f9a4c);
+  // rounded vinyl cushions: a box with its top and side edges cut
+  const cush=(o,A,B,N,a,bb,n)=>{const q=(i,j,k)=>P(...[0,1,2].map(m=>o[m]+A[m]*i+B[m]*j+N[m]*k)),e=.09,lo=[[-a,-bb],[a,-bb],[a,bb],[-a,bb]];const lp=(g,k)=>[[-a+g+e,-bb+g],[a-g-e,-bb+g],[a-g,-bb+g+e],[a-g,bb-g-e],[a-g-e,bb-g],[-a+g+e,bb-g],[-a+g,bb-g-e],[-a+g,-bb+g+e]].map(([i,j])=>q(i,j,k));
+    const R=[lp(.07,0),lp(0,.07),lp(0,n-.08),lp(.08,n)];for(let m=0;m<3;m++)for(let i=0;i<8;i++){const j=(i+1)%8;quad(R[m][i],R[m][j],R[m+1][j],R[m+1][i],m===2?1.12:1)}const c=q(0,0,n+.03),c0=q(0,0,0);for(let i=0;i<8;i++){const j=(i+1)%8;quad(R[3][i],R[3][j],c,c,1.08);const g=R[3];tri(g[i],g[j],c,1.0*(N[1]>.5?.93:.80+.1*(M.a===0?1:0)));tri(R[0][i],c0,R[0][j],.66);line(R[1][i],R[1][j],.3);line(R[2][i],R[2][j],.3)}};
+  cush([0,h+.03,.06],[1,0,0],[0,0,-1],[0,1,0],w-.04,d-.06,.5);
+  const L2=Math.hypot(1,.25);cush([0,h+1.3,-d-.02-.18],[1,0,0],[0,1/L2,-.25/L2],[0,.25/L2,1/L2],w-.04,.88,.42);
+}
+function dresser(){
+  const HON=0xb06f3e,LIT=0xd29a5e,BUR=0x63301e;
+  col(HON);box(-3.6,3.6,.32,2.9,0,1.5);box(-2.05,2.05,.32,2.9,1.5,1.66);col(0x9a5a32);box(-3.75,3.75,2.9,3.05,-.02,1.62);box(-2.18,2.18,2.9,3.05,1.62,1.8);
+  for(const x of[-3.5,-2.0,1.5,3.0])box(x,x+.5,0,.32,Math.abs(x+.25)<2?.4:.1,Math.abs(x+.25)<2?1.68:1.5);
+  const R=(x0,x1,y0,y1,z)=>{const a=P(x0,y0,z),b=P(x1,y0,z),c=P(x1,y1,z),d=P(x0,y1,z);line(a,b);line(b,c);line(c,d);line(d,a)},pn=(x0,x1,y0,y1,z,k=1.12)=>quad(P(x0,y0,z),P(x1,y0,z),P(x1,y1,z),P(x0,y1,z),k),
+    fr=(x0,x1,y0,y1,z,t)=>{pn(x0,x1,y0,y0+t,z);pn(x0,x1,y1-t,y1,z);pn(x0,x0+t,y0,y1,z);pn(x1-t,x1,y0,y1,z)};
+  for(const[a,b,z]of[[-3.25,-2.1,1.51],[-1.6,-.03,1.67],[.03,1.6,1.67],[2.1,3.25,1.51]]){col(HON);R(a,b,.45,2.15,z);R(a,b,2.3,2.8,z);col(BUR);pn(a+.17,b-.17,.62,1.98,z+.01);pn(a+.06,b-.06,2.36,2.74,z+.01);col(LIT);fr(a+.3,b-.3,.75,1.85,z+.02,.045);
+    const cx=(a+b)/2;for(let i=0;i<12;i++){const t=i*Math.PI/6,q=i&1?.13:.21,p=(o,e)=>P(cx+Math.cos(o)*e,1.3+Math.sin(o)*e,z+.03);tri(p(t-.25,.05),p(t+.25,.05),p(t,q),1.1)}
+    col(0x2b211b);const o=i=>P(cx+Math.cos(i*Math.PI/4)*.1,2.55+Math.sin(i*Math.PI/4)*.08,z+.04);for(let i=0;i<8;i++)tri(P(cx,2.55,z+.05),o(i),o(i+1),1)}
+  for(const x of[-1.83,1.83]){col(BUR);pn(x-.11,x+.11,.6,2.05,1.67);col(LIT);for(let i=-2;i<=2;i++)quad(P(x+i*.045-.012,2.32,1.68),P(x+i*.045+.012,2.32,1.68),P(x+i*.075+.024,2.8,1.70),P(x+i*.075-.024,2.8,1.70),1.15)}
+  col(LIT);box(-3.63,3.63,2.18,2.25,0,1.53,1,null);box(-2.08,2.08,2.18,2.25,1.5,1.69,1,null);
+}
+function bbq(){ // origin at the wall; it faces -x, runs along z from 0 to 4.2. Heights read from the photos.
+  const w=4.2,X=-2.05,top=S.room.H/M.s,y0=5.06,ins=y=>.2+.112*(y-y0),bk=y=>X+.075*(y-y0);
+  const BR=0xa86a58,TL=0xd8c9a0;col(BR,2);box(X,0,0,1.36,0,w,.95);                                                   // brick to the floor
+  for(const[a,b]of[[0,.36],[w-.36,w]])box(X,0,1.36,3.05,a,b,.95);
+  col(TL);box(X-.02,0,1.36,1.58,.36,w-.36,1.3);for(const[a,b]of[[.36,.58],[w-.58,w-.36]]){box(X-.02,X+.3,1.58,3.05,a,b,1.3);for(const y of[2.05,2.55])line(P(X-.03,y,a),P(X-.03,y,b))} // cream tile
+  col(0x9a9ea0);box(X+.05,0,1.58,2.94,.58,w-.58,.9);line(P(X+.04,2.1,.62),P(X+.04,2.1,w-.62),.75);line(P(X+.04,2.16,.62),P(X+.04,2.16,w-.62),.75); // metal door
+  col(0xc9cdcf);box(X-.1,X+.25,2.94,3.08,.5,w-.5,1.35);                                    // steel lip
+  col(BR,2);for(const[a,b]of[[.2,.5],[w-.5,w-.2]])box(X,0,3.05,y0,a,b,.95);col(TL);for(const[a,b]of[[.5,.7],[w-.7,w-.5]]){box(X-.02,X+.3,3.08,4.7,a,b,1.3);for(const y of[3.5,4.0,4.5])line(P(X-.03,y,a),P(X-.03,y,b))}
+  col(0xa8976f);box(-.4,0,3.05,y0,.5,w-.5,.85);for(const y of[3.6,4.15])line(P(-.41,y,.7),P(-.41,y,w-.7));col(0x4a423c);box(X+.2,-.4,3.0,3.06,.5,w-.5,.8);
+  // black hood: leans out over the opening
+  col(CL?0x5a504a:0xffffff);const hood=(ya,yb,oa,ob,ia,ib)=>hex([0,1,2,3,4,5,6,7].map(i=>{const t=i&2,o=t?ob:oa,n=t?ib:ia;return P(i&1?X+.3:X-o,t?yb:ya,i&4?w-n:n)}),.36,.05);
+  hood(4.62,4.74,.62,.62,.34,.34);hood(4.74,4.95,.60,.36,.36,.5);hood(4.95,5.12,.36,.04,.5,.62);
+  col(BR,2);
+  hex([0,1,2,3,4,5,6,7].map(i=>{const y=i&2?top:y0;return P(i&1?0:bk(y),y,i&4?w-ins(y):ins(y))}),.95);
+  const row=(y,x,a)=>{line(P(x-.01,y,a),P(x-.01,y,w-a),.62);line(P(x,y,w-a+.01),P(0,y,w-a+.01),.62);line(P(x,y,a-.01),P(0,y,a-.01),.62)};
+  if(!CL)for(let y=.34;y<1.3;y+=.34)row(y,X,0);if(!CL)for(let y=y0+.34;y<top;y+=.34)row(y,bk(y),ins(y));
+}
+function build(){
+  T=[];TC=[];L=[];LC=[];GT=[];F=[];CL=!!S.tog.color&&S.tog.solid;const{W,D,H,fs,bs,cz,gap,bz}=S.room,X=W/2,f=fs/100,b=bs/100,ZF=Math.max(D,S.cam[S.view==='port'?'port':'land'].z+1),sill=2.85,head=H-.6,lean=1.25,lz=y=>-(y-sill)/(head-sill)*lean;
+  at(0,0);
+  // floor with a 2 ft grid
+  col(0xc3bfb2,1);quad(P(-X,0,ZF),P(X,0,ZF),P(X,0,0),P(-X,0,0),CL?1.05:.86);if(!CL)for(let x=-Math.floor(X/2)*2;x<=X;x+=2)line(P(x,.01,0),P(x,.01,ZF),.62);if(!CL)for(let z=0;z<=ZF;z+=2)line(P(-X,.01,z),P(X,.01,z),.62);
+  // ceiling: boards side to side, beams running to the window wall
+  col(0xa75c34,7);quad(P(-X,H,-lean),P(X,H,-lean),P(X,H,ZF),P(-X,H,ZF),CL?1.25:.84);col(0x8a4927);const nb=Math.round(W/2.6);for(let i=0;i<nb;i++){const x=-X+W*(i+.5)/nb;box(x-.17,x+.17,H-.55,H,-lean,ZF,CL?1.15:.86,.38)}
+  if(!CL)for(let z=1;z<ZF;z+=1)line(P(-X,H-.01,z),P(X,H-.01,z),.42);
+  // window wall: low wall, sill, three roladin sections, leaning out at the top
+  col(0xf6efe2);box(-X,X,0,sill-.12,-.4,0);col(0x8a4129);box(-X,X,sill-.12,sill,-.4,.35,.9);col(0xf6efe2);box(-X,X,head,H,-lean-.3,-lean+.1);
+  const sw=W/3;for(let s=0;s<3;s++){const a=-X+s*sw+.18,c=a+sw-.36;col(0xefe4d2,5);quad(P(a,sill,lz(sill)),P(c,sill,lz(sill)),P(c,head,lz(head)),P(a,head,lz(head)),CL?1:1.12);if(!CL)for(let y=sill+.25;y<head;y+=.25)line(P(a,y,lz(y)+.02),P(c,y,lz(y)+.02),.52)}
+  col(0xe9e1d2);for(let s=0;s<=3;s++){const x=-X+s*sw;hex([0,1,2,3,4,5,6,7].map(i=>P(x+(i&1?.18:-.18),i&2?head:sill,(i&2?lz(head):lz(sill))+(i&4?.16:-.1))),1.05)}
+  // left wall: one roladin section, then curtained glass doors
+  col(0xf6efe2);quad(P(-X,0,ZF),P(-X,0,-lean),P(-X,H,-lean),P(-X,H,ZF),1.05);const l0=.8,l1=Math.min(D*.40,7.6);col(0x8a4129);box(-X,-X+.3,sill-.12,sill,0,l1+.2,.9);col(0xefe4d2,CL?6:0);box(-X,-X+.05,sill,head,l0,l1,CL?1:1.15);if(!CL)for(let y=sill+.25;y<head;y+=.25)line(P(-X+.06,y,l0),P(-X+.06,y,l1),.52);
+  const g0=l1+1.4,g1=Math.min(g0+6.2,ZF);col(0xdccfae);box(-X,-X+.12,0,7,g0,g1,.9);line(P(-X+.13,0,(g0+g1)/2),P(-X+.13,7,(g0+g1)/2));for(let z=g0+.3;z<g1;z+=.4)line(P(-X+.13,.1,z),P(-X+.13,6.9,z),.6);
+  // right wall: narrow window and door, BBQ, cabinets, picture
+  col(0xf6efe2);quad(P(X,0,-lean),P(X,0,ZF),P(X,H,ZF),P(X,H,-lean),1.0);
+  const slats=(z0,z1,a,b)=>{col(0xefe4d2,CL?6:0);box(X-.06,X,a,b,z0,z1,CL?1:1.12);if(!CL)for(let y=a+.25;y<b;y+=.25)line(P(X-.07,y,z0),P(X-.07,y,z1),.52)};
+  if(bz>3.6){col(0x8a4129);box(X-.28,X,sill-.12,sill,0,3.3,.9);slats(.3,3.2,sill,head)}
+  if(bz>6.6){col(0xf0ebe0);box(X-.14,X,0,head,3.45,3.65,1.05);box(X-.14,X,0,head,6.35,6.55,1.05);slats(3.65,6.35,6.95,head);col(0xf0ebe0);box(X-.08,X,0,6.7,3.65,6.35,1.12);for(const[a,b]of[[.6,2.7],[3.0,5.2],[5.5,6.4]])for(const c of[3.95,5.15]){const q=[P(X-.09,a,c),P(X-.09,b,c),P(X-.09,b,c+.9),P(X-.09,a,c+.9)];q.forEach((p,i)=>line(p,q[(i+1)%4],.5))}}
+  at(X,bz,0,b);bbq();foot('BBQ',-2.05,0,0,4.2);at(0,0);
+  const c0=bz+4.2*b+.05,c1=Math.min(D,c0+9);if(c1-c0>1){col(0x8d4a2a);box(X-1.8,X,.25,2.95,c0,c1,CL?1:.8);col(0x5a3220);box(X-1.95,X,2.95,3.1,c0,c1,CL?1:.75);col(0x8d4a2a);for(let z=c0+1.5;z<c1;z+=1.5)line(P(X-1.81,.3,z),P(X-1.81,2.9,z));foot('Cabinets',X-1.95,X,c0,c1);const p1=Math.min(c1,c0+5.4);col(0xc9a45a);box(X-.1,X,4.6,6.5,c0+1.4,p1,1.1);if(CL){const q=(a,b,m,n,e,h)=>{col(h);quad(P(X-e,a,m),P(X-e,a,n),P(X-e,b,n),P(X-e,b,m),1.1)};q(4.75,6.35,c0+1.55,p1-.15,.11,0xeae2cf);q(5.0,6.1,c0+1.85,p1-.45,.12,0x7d8f62);for(let i=0;i<14;i++)q(5.05+(i*5%9)*.1,5.2+(i*5%9)*.1,c0+1.9+i*(p1-c0-2.5)/14,c0+2.05+i*(p1-c0-2.5)/14,.13,i&1?0xb08bb8:0xd98a9a)}}
+  // rug: long straight sides, well rounded corners, a band for the border
+  {const{rw,rd,rz,rr}=S.room,lim=Math.min(rw,rd)/2,rad=lim*rr/100;at(0,rz);
+    const loop=(n,y)=>{const a=rw/2-n,b=rd/2-n,q=Math.max(.05,Math.min(rad-n*.6,a,b)),o=[];for(const[sx,sz,t0]of[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]])for(let i=0;i<=9;i++){const t=(t0+i/9)*Math.PI/2;o.push(P(sx*(a-q)+q*Math.cos(t),y,sz*(b-q)+q*Math.sin(t)))}return o};
+    const O=loop(0,.08),A=loop(.3,.08),B=loop(1,.08),G=loop(0,0),mid=P(0,.08,0),n=O.length;
+    for(let i=0;i<n;i++){const j=(i+1)%n;col(0xf6f1e4,8);quad(O[i],A[i],A[j],O[j],1.12);tri(B[i],mid,B[j],lightOf([0,1,0])*1.12);quad(G[i],O[i],O[j],G[j],1);col(0x1f9a4c,8);quad(A[i],B[i],B[j],A[j],CL?1.08:.74);line(O[i],O[j],.3);line(A[i],A[j],.4);line(B[i],B[j],.4)}
+    F.unshift({name:'Rug',p:O,lx:-rw*.36,lz:rz+rd*.26})}
+  // furniture
+  at(0,.45,0,f*S.room.ds/100);dresser();foot('Dresser',-3.75,3.75,0,1.8);
+  if(S.tog.plants){const rnd=i=>{const v=Math.sin(i*127.1+3.7)*43758.5453;return v-Math.floor(v)},pot=(r,h)=>{MT=0;lathe([[0,r*.72],[h*.85,r*.97],[h*.86,r*1.07],[h,r*1.07],[h,r*.92]],1.02,16);col(0x4a3426);const q=ring(h*.93,r*.92,16);for(let i=0;i<16;i++)quad(q[i],P(0,h*.93,0),P(0,h*.93,0),q[(i+1)%16],.5)};
+    const leaf=(c,d,u,l,w)=>{const t=[0,1,2].map(i=>c[i]+d[i]*l),m=[0,1,2].map(i=>c[i]+d[i]*l*.45),a=m.map((v,i)=>v+u[i]*w),b=m.map((v,i)=>v-u[i]*w);quad(P(...c),P(...a),P(...t),P(...b),.86);for(const[p,q]of[[c,a],[a,t],[t,b],[b,c]])line(P(...p),P(...q),.36)};
+    // ficus: thin trunks, a full rounded crown of small leaves
+    const X2=S.room.W/2,h=S.room.fic;at(-X2+h*.36+.35,h*.36+.2);col(0xb8593a);pot(.62,1.05);col(0x94755a);for(let k=0;k<3;k++){const a=k*2.1;let p=[.1*Math.cos(a),.95,.1*Math.sin(a)];for(let q=1;q<=5;q++){const e=[.1*Math.cos(a+q*1.3),.95+q*(h*.62-.95)/5,.1*Math.sin(a+q*1.3)];rod(...p,...e,.045);p=e}for(let b=0;b<3;b++){const t=a+b*2.2;rod(...p,p[0]+Math.cos(t)*h*.14,p[1]+h*(.08+.05*b),p[2]+Math.sin(t)*h*.14,.025)}}
+    for(let i=0;i<340;i++){const t=i*2.39996,y=1-2*(i+.5)/340,q=Math.sqrt(1-y*y),g=.62+.42*rnd(i),c=[Math.cos(t)*q*g*h*.27,h*.685+y*g*h*.30,Math.sin(t)*q*g*h*.27],a=t+(rnd(i+500)-.5)*1.4,dn=-.55-.5*rnd(i+900),L=Math.hypot(1,dn),d=[Math.cos(a)/L,dn/L,Math.sin(a)/L];col([0x3f7d3c,0x2f6a35,0x57954a,0x4a8a41][i%4]);leaf(c,d,[-Math.sin(a),.2,Math.cos(a)],.34+.12*rnd(i+70),.085)}foot('Ficus',0,h*.29,0,0,1);
+    // areca-style palm: arching fronds with long thin leaflets
+    const pH=S.room.palm;at(X2-pH*.36-.35,pH*.34+.25);col(0x2f7378);pot(.7,1.15);for(let k=0;k<13;k++){const a=k*2.39996,o=.35+.65*(k/12),H2=pH*(1-.28*o),R=pH*.40*o;let p=[.12*Math.cos(a),1.05,.12*Math.sin(a)];for(let q=1;q<=10;q++){const u=q/10,e=[Math.cos(a)*(.12+R*u*u*1.05+R*.15*u),1.05+(H2-1.05)*(1.55*u-.55*u*u*(1+.5*o)),Math.sin(a)*(.12+R*u*u*1.05+R*.15*u)];col(0x7f9a45);rod(...p,...e,.022);col(k%2?0x5a9e48:0x468a40);if(q>3)for(const z of[-1,1]){const t=a+z*(1.15-.55*u),dn=-.15-.55*u;const L=Math.hypot(1,dn);leaf(e,[Math.cos(t)/L,dn/L,Math.sin(t)/L],[-Math.sin(t),.1,Math.cos(t)],pH*.2*(1.15-.5*u),.05)}p=e}}foot('Palm',0,pH*.33,0,0,1)}
+  for(let i=-1;i<2;i++){at(i*2.2*f,cz,Math.PI,f);seat(i===1,i===-1)}at(0,cz,Math.PI,f);foot('Couch',-3.3,3.3,-1.5,1.1);
+  const tz=cz-gap*f;
+  for(const s of[-1,1]){at(s*5.1*f,tz+.5*f,Math.PI+s*.95,f);seat(1,1);foot('Chair',-1.1,1.1,-1.5,1.1)}
+  at(0,tz,0,f);col(0xf2efe6,CL?4:0);const BWL=[[0,.541],[.044,.564],[.184,.643],[.367,.741],[.569,.833],[.771,.902],[.955,.941],[1.102,.954],[1.231,.941],[1.341,.905],[1.414,.859],[1.44,.846],[1.536,.935],[1.557,.984]];lathe(BWL,1.08,32,CL?null:.3);
+  col(0xf2efe6);{const hi=ring(1.59,.984,32),lo=ring(1.55,.984,32),inn=ring(1.59,.74,32),dn=ring(.5,.7,32);for(let i=0;i<32;i++){const j=(i+1)%32;quad(lo[i],hi[i],hi[j],lo[j],1.1);quad(hi[i],inn[i],inn[j],hi[j],1);quad(inn[i],dn[i],dn[j],inn[j],.8);line(hi[i],hi[j],.5);line(inn[i],inn[j],.3)}col(0xb4bcbc);for(let i=0;i<32;i++)tri(dn[i],P(0,.5,0),dn[(i+1)%32],.6)}
+  col(0x9fd0bd);lathe([[1.60,1.62],[1.60,1.65],[1.66,1.65],[1.66,1.62]],1.3,36,.25);{const o=ring(1.655,1.64,36),c=P(0,1.655,0);for(let i=0;i<36;i++)GT.push(...o[i],1,...c,1,...o[(i+1)%36],1)}foot('Table',-1.65,1.65,0,0,1);
+  if(S.tog.fans)for(const s of[-1,1]){at(s*W/4,D*.45,.4);const y=H-1.35;col(0x3a2a20);rod(0,H,0,0,y,0,.05);lathe([[y+.25,.12],[y+.2,.35],[y-.08,.35],[y-.12,.3]],.6,12);col(0xfff3d6,9);lathe([[y-.12,.36],[y-.3,.33],[y-.42,.18],[y-.46,0]],1.5,12,.4);
+    col(0x4a2f20);for(let k=0;k<5;k++){const t=k*1.2566,c=Math.cos(t),n=Math.sin(t),q=(r,w,y2)=>P(c*r-n*w,y2,n*r+c*w),e=y+.04;rod(c*.3,e,n*.3,c*.75,e,n*.75,.05);
+      const a=[[.7,.2],[2.35,.29],[2.5,.2]],u=a.map(([r,w])=>q(r,w,e+.05)),v=a.map(([r,w])=>q(r,-w,e-.05));for(let m=0;m<2;m++)quad(u[m],u[m+1],v[m+1],v[m],CL?1:.5);const o=[...u,...v.reverse()];o.forEach((p,m)=>line(p,o[(m+1)%o.length],.08))}}
+  at(0,0);return{sill,head,lean,tz,f}
+}
+
+  function program(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pg=gl.createProgram();
+gl.attachShader(pg,sh(gl.VERTEX_SHADER,`attribute vec4 a,m;uniform vec3 c;uniform vec4 k;uniform vec2 yaw;uniform float bias;varying float g;varying vec4 v;varying vec3 w;
+void main(){vec3 r=a.xyz-c;float d=r.x*yaw.y-r.z*yaw.x;g=a.w;v=m;w=a.xyz;gl_Position=vec4((r.x*yaw.x+r.z*yaw.y)*k.x-k.z*d,(a.y-c.y)*k.y-k.w*d,d>.8?d*(1.002-.4/(d*(1.-.0015*bias)-.03*bias)):d*1.002-.4,d);}`));
+ gl.attachShader(pg,sh(gl.FRAGMENT_SHADER,`precision highp float;varying float g;varying vec4 v;varying vec3 w;uniform float mode,ln,tex;uniform vec4 rm,bw,fan;uniform vec4 sh[9];
+float h1(vec2 p){p=fract(p*vec2(.1031,.1030)+.17);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+vec3 hue(float k){return k<.2?vec3(.88,.32,.18):k<.38?vec3(.95,.82,.29):k<.56?vec3(.76,.33,.6):k<.74?vec3(.44,.61,.8):k<.86?vec3(.95,.94,.9):vec3(.64,.29,.29);}
+vec4 flo(vec2 q,float N,float L){vec2 i=floor(q);float best=9.;vec4 o=vec4(0.);for(int a=-1;a<2;a++)for(int b=-1;b<2;b++){vec2 c=i+vec2(float(a),float(b));vec2 id=vec2(mod(c.x,N)+L,c.y+L);vec2 ct=c+.3+.4*vec2(h1(id),h1(id+7.));float R=.36+.2*h1(id+13.);vec2 d=q-ct;float l=length(d);if(l>R||l/R>best)continue;float n=floor(7.+h1(id+19.)*5.);float pt=abs(cos(n*atan(d.y,d.x)*.5+h1(id)*5.)),r=R*(.72+.28*pt);if(l>r)continue;best=l/R;float e=l/r;vec3 k=e<.24?vec3(.94,.81,.31):(e<.3||e>.92)?vec3(.23,.16,.14):mix(hue(h1(id+23.)),vec3(.97,.94,.89),h1(id+29.)<.6?(e-.27)*.9:1.-e);o=vec4(k,1.);}return o;}
+vec3 bowl(){vec2 p=(w.xz-bw.xy)/bw.z;float y=w.y/bw.z,an=atan(p.y,p.x)+3.14159;float u=an/6.28318;
+ if(y>1.44){float k=fract(u*30.),q=(y-1.44)/.1;return q>1.?vec3(.95,.94,.9):(k>.12&&k<.88&&q>.22&&q<.8&&!(k>.3&&k<.7&&q>.42&&q<.6))?vec3(.27,.3,.33):vec3(.68,.75,.81);}
+ if(y>1.27){float k=fract(u*20.)*2.-1.,q=(1.44-y)/.17,e=.95-.5*k*k;if(abs(q-e)<.12)return vec3(.2,.15,.2);if(q<e)return abs(abs(k)-.3)<.1&&q>.25?vec3(.4,.2,.28):vec3(.8,.71,.87);}
+ vec4 f=flo(vec2(u*15.,y*2.6),15.,3.);if(f.a>.5)return f.rgb;f=flo(vec2(u*36.,y*6.3),36.,60.);if(f.a>.5)return f.rgb;float n=vn(vec2(u*110.,y*18.));return n>.6?vec3(.3,.54,.35):n>.46?vec3(.6,.48,.2):vec3(.29,.23,.13);}
+vec3 brick(float u,float y){float r=floor(y/.225);float a=u/.67+mod(r,2.)*.5;float i=floor(a),fa=fract(a),fy=fract(y/.225);if(fa<.045||fy<.14)return vec3(.70,.63,.58);float k=h1(vec2(i,r)+4.);return v.rgb*(k<.16?.72:.88+.26*k)*(.94+.12*vn(vec2(u,y)*9.));}
+vec3 terr(vec2 p){vec3 c=v.rgb*(.97+.05*vn(p*.7));for(int q=0;q<2;q++){float S=q==0?7.:13.;vec2 i=floor(p*S),f=fract(p*S);float k=h1(i+float(q)*31.);vec2 o=.3+.4*vec2(h1(i+3.),h1(i+9.));vec2 d=abs(f-o);if(d.x+d.y*1.3<.12+.22*k){float z=h1(i+17.);c=z<.4?vec3(.62,.61,.54):z<.55?vec3(.50,.50,.44):z<.7?vec3(.71,.64,.53):vec3(.88,.86,.80);}}return c;}
+vec3 slat(float u){float y=fract(w.y/.25),s=fract(u/.21);vec3 c=v.rgb*(.80+.30*sin(y*3.14159));float t=clamp((w.y-2.8)/(rm.y-3.4),0.,1.);vec3 sky=mix(vec3(1.,.72,.42),vec3(1.,.55,.50),t);if(y<.22)return s<.68?-sky*1.18:c*.70;return c*mix(vec3(1.),mix(vec3(1.04,.94,.86),vec3(1.0,.88,.9),t),.8);}
+void main(){if(mode<.5){gl_FragColor=vec4(vec3(.96,.98,.97)*g,1.);return;}
+ float m=v.a;vec3 c=v.rgb;if(ln<.5){if(m>.5&&m<1.5)c=terr(w.xz);else if(m>1.5&&m<2.5)c=brick(w.z,w.y);else if(m>2.5&&m<3.5)c=brick(w.x,w.y);else if(m>3.5&&m<4.5)c=bowl();else if(m>4.5&&m<5.5)c=slat(w.x);else if(m>5.5&&m<6.5)c=slat(w.z);if(c.r<0.){gl_FragColor=vec4(-c,1.);return;}if(m>6.4&&m<6.5){}if(m>6.5&&m<7.5){float b=w.z/.42;float i=floor(b);c*=fract(b)<.09?.5:.84+.32*h1(vec2(i,floor(w.x/5.+h1(vec2(i,2.))*3.)));}}
+ if(ln<.5&&m>8.5){gl_FragColor=vec4(1.,.955,.84,1.);return;}
+ float L=ln<.5?mix(1.,g,.68):.95;
+ // soft, even light: a little darker in the corners and up high, warm under the two fans
+ float dx=rm.x*.5-abs(w.x),ao=(1.-.28*exp(-max(dx,0.)*.8))*(1.-.24*exp(-max(w.z+.3,0.)*.7))*(1.-.18*exp(-max(rm.y-w.y,0.)*.9))*(1.-.12*exp(-max(w.y,0.)*1.6));
+ if(w.y<.12&&ln<.5)for(int i=0;i<9;i++){vec2 q=(w.xz-sh[i].xy)/max(sh[i].zw,vec2(.01));ao*=1.-.36*exp(-dot(q,q)*1.5);}
+ float fl=0.;for(int s=-1;s<2;s+=2){vec3 q=w-vec3(float(s)*fan.x,fan.y,fan.z);fl+=fan.w/(1.+dot(q,q)*.055);}
+ vec3 li=vec3(1.,.94,.89)*1.02+vec3(1.,.80,.55)*fl*.62;c=pow(c,vec3(1.1))*L*ao*li;c=c*(1.+c*.12);c*=mix(vec3(1.02,.90,.86),vec3(1.),clamp(rm.w,0.,1.));c=1.-exp(-c*1.75*rm.w);c=pow(c,vec3(1.14))*1.13;gl_FragColor=vec4(c,1.);}`));gl.linkProgram(pg);if(!gl.getProgramParameter(pg,gl.LINK_STATUS))throw Error('shader');gl.useProgram(pg);return pg}
+  // Draws the room once for this screen size into a plain canvas. Returns where the roladins ended up.
+  function paint(cv,w,h,land){
+    S.view=land?'land':'port';const geo=build(),q=cam(),fx=1/Math.tan(q.f*Math.PI/360),k=[fx,fx*w/h,q.p/100,q.t/100],c=[0,q.y,q.z];
+    const pr=p=>{const d=c[2]-p[2];return[(((p[0]-c[0])*k[0]-k[2]*d)/d*.5+.5)*w,(.5-((p[1]-c[1])*k[1]-k[3]*d)/d*.5)*h]},X=S.room.W/2,wall=[...pr([-X,geo.head,-geo.lean]),...pr([X,geo.sill,0])];
+    const r=Math.min(devicePixelRatio||1,3,Math.sqrt(5e6/(w*h))),W=cv.width=Math.round(w*r),H=cv.height=Math.round(h*r),x=cv.getContext('2d');
+    // If 3D drawing is not available, a plain warm backdrop keeps the game playable.
+    const plain=()=>{const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#5b2f1c');g.addColorStop(.18,'#8a4927');g.addColorStop(.2,'#e2d3bd');g.addColorStop(.6,'#d8c4aa');g.addColorStop(.62,'#b9b3a5');g.addColorStop(1,'#8f8a7e');x.fillStyle=g;x.fillRect(0,0,W,H)};
+    try{const o=document.createElement('canvas');o.width=W;o.height=H;const gl=o.getContext('webgl',{antialias:true,preserveDrawingBuffer:true});if(!gl)throw 0;
+      const pg=program(gl),bt=[0,1,2,3,4].map(()=>gl.createBuffer()),u=n=>gl.getUniformLocation(pg,n),R=S.room;gl.viewport(0,0,W,H);gl.clearColor(.16,.09,.07,1);gl.clear(16640);gl.enable(gl.DEPTH_TEST);gl.uniform3f(u('c'),...c);gl.uniform4f(u('k'),...k);gl.uniform2f(u('yaw'),1,0);
+      const buf=(i,n,d)=>{const q=gl.getAttribLocation(pg,n);gl.bindBuffer(gl.ARRAY_BUFFER,bt[i]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);gl.enableVertexAttribArray(q);gl.vertexAttribPointer(q,4,gl.FLOAT,false,0,0)};
+      gl.uniform1f(u('mode'),1);gl.uniform1f(u('ln'),0);gl.uniform1f(u('bias'),0);gl.uniform4f(u('rm'),R.W,R.H,R.D,R.lx/100);gl.uniform4f(u('bw'),0,geo.tz,geo.f,0);gl.uniform4f(u('fan'),R.W/4,R.H-1.9,R.D*.45,1);
+      const e=geo.f,ds=e*R.ds/100;gl.uniform4fv(u('sh'),new Float32Array([0,geo.tz,e,e,0,R.cz,3.9*e,1.5*e,-5.1*e,geo.tz+.5*e,1.6*e,1.6*e,5.1*e,geo.tz+.5*e,1.6*e,1.6*e,0,.45+.9*ds,4.1*ds,1.3*ds,-R.W/2+R.fic*.36+.35,R.fic*.36+.2,1.3,1.3,R.W/2-R.palm*.36-.35,R.palm*.34+.25,1.4,1.4,R.W/2-1,R.bz+2.1*R.bs/100,2,3*R.bs/100,R.W/2-.9,R.bz+9,1.8,5]));
+      buf(0,'a',T);buf(1,'m',TC);gl.drawArrays(gl.TRIANGLES,0,T.length/4);
+      gl.uniform1f(u('ln'),1);gl.uniform1f(u('bias'),1);buf(2,'a',L);buf(3,'m',LC);gl.drawArrays(gl.LINES,0,L.length/4);
+      gl.enable(gl.BLEND);gl.blendColor(0,0,0,.16);gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);gl.uniform1f(u('ln'),0);gl.uniform1f(u('bias'),0);buf(4,'a',GT);const m=gl.getAttribLocation(pg,'m');gl.disableVertexAttribArray(m);gl.vertexAttrib4f(m,.86,1,.95,9);gl.drawArrays(gl.TRIANGLES,0,GT.length/4);
+      x.drawImage(o,0,0);gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }catch{plain()}
+    T=[];TC=[];L=[];LC=[];GT=[];return wall}
+  return{paint};
+})();
+
+// ---- letters: Fredoka, spaced by their real widths. Every measure is in ems, from the left edge and the baseline. ----
+const FONT='Fredoka,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif',INK='#0d3b4a';
+const LOOK={letters:157,sign:136,line:57}; // sizes in percent, picked with the sliders
+const ROWS={land:[8,9,9],port:[4,4,4,4,4,3,3]};
+const pen=document.createElement('canvas').getContext('2d');
+const wide=t=>{pen.font=`600 100px ${FONT}`;return pen.measureText(t).width/100};
+// Finds the hole in a capital, so the video can open exactly there. A letter without one gets a round spot in its thickest part.
+const holes={};
+function hole(ch){
+  if(holes[ch])return holes[ch];
+  const Z=132,w=200,h=212,ox=26,oy=145,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});g.font=`600 ${Z}px ${FONT}`;g.fillText(ch,ox,oy);
+  const d=g.getImageData(0,0,w,h).data,n=w*h,on=p=>d[p*4+3]>127,seen=new Uint8Array(n);
+  const flood=p0=>{const st=[p0],l=[];seen[p0]=1;while(st.length){const p=st.pop(),x=p%w;l.push(p);for(const q of[p-w,p+w,x?p-1:-1,x<w-1?p+1:-1])if(q>=0&&q<n&&!seen[q]&&!on(q)){seen[q]=1;st.push(q)}}return l};
+  flood(0);let best=[];for(let p=0;p<n;p++)if(!seen[p]&&!on(p)){const l=flood(p);if(l.length>best.length)best=l}
+  let cx=0,cy=0,pts;
+  if(best.length>70){for(const p of best){cx+=p%w;cy+=p/w|0}cx=cx/best.length+.5;cy=cy/best.length+.5;
+    // how solid the letter is at a point between pixels, so the traced edge stays smooth when it fills the screen
+    const al=(x,y)=>{x-=.5;y-=.5;const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j,q=(a,b)=>d[((j+b)*w+i+a)*4+3];return((q(0,0)*(1-u)+q(1,0)*u)*(1-v)+(q(0,1)*(1-u)+q(1,1)*u)*v)/255};
+    pts=Array.from({length:120},(_,i)=>{const a=i*Math.PI/60,X=Math.cos(a),Y=Math.sin(a);let r=0,p=0,v=0;while(r<120){v=al(cx+X*r,cy+Y*r);if(v>=.5)break;p=v;r+=.25}r+=v>p?.25*(.5-p)/(v-p)-.25:0;return r}).map((r,i,l)=>{const v=(l[(i+119)%120]+2*r+l[(i+1)%120])/4,a=i*Math.PI/60;return[v*Math.cos(a),v*Math.sin(a)]})}
+  else{const D=new Float32Array(n);let x0=w,x1=0,y0=h,y1=0;for(let p=0;p<n;p++)if(on(p)){D[p]=1e3;const x=p%w,y=p/w|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+    for(let p=w+1;p<n;p++)D[p]=Math.min(D[p],D[p-1]+1,D[p-w]+1,D[p-w-1]+1.41,D[p-w+1]+1.41);for(let p=n-w-2;p>=0;p--)D[p]=Math.min(D[p],D[p+1]+1,D[p+w]+1,D[p+w+1]+1.41,D[p+w-1]+1.41);
+    let b=-1e9,r=6;for(let p=0;p<n;p++)if(D[p]>2){const x=p%w,y=p/w|0,v=D[p]-.07*Math.hypot(x-(x0+x1)/2,y-(y0+y1)/2);if(v>b){b=v;cx=x+.5;cy=y+.5;r=Math.max(4,D[p]*.62)}}
+    pts=Array.from({length:36},(_,i)=>[r*Math.cos(i*Math.PI/18),r*Math.sin(i*Math.PI/18)])}
+  return holes[ch]={x:(cx-ox)/Z,y:(cy-oy)/Z,pts:pts.map(p=>[p[0]/Z,p[1]/Z]),r:Math.min(...pts.map(p=>Math.hypot(...p)))/Z,open:best.length>70};
+}
+
+// ---- the scene ----
+const world=$('world'),room=$('room');let WW=0,HH=0,pos={},busy=false,wall=null,shot='';
+function draw(){
+  WW=$('stage').clientWidth;HH=$('stage').clientHeight;if(!WW||!HH)return;
+  const land=WW>HH,u=land?Math.min(WW/852,HH/393):Math.min(WW/393,HH/759),size=WW+'x'+HH;
+  if(shot!==size){wall=Room.paint(room,WW,HH,land);shot=size}
+  const esc=t=>t.replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`),n1=v=>v.toFixed(2);
+  // one word: soft shadow, dark outline, colour on top. Holes stay clear, so the room shows through.
+  const word=(t,x,y,em,c,o,a='start')=>{const p=`text-anchor="${a}" font-size="${n1(em)}"`;return`<text x="${n1(x+em*.035)}" y="${n1(y+em*.075)}" ${p} fill="#04191f" stroke="#04191f" stroke-width="${n1(em*o)}" opacity=".38">${t}</text><text x="${n1(x)}" y="${n1(y)}" ${p} fill="${INK}" stroke="${INK}" stroke-width="${n1(em*o)}">${t}</text><text x="${n1(x)}" y="${n1(y)}" ${p} fill="${c}">${t}</text>`};
+  pos={};let o='<g id="cam" font-weight="600" stroke-linejoin="round" stroke-linecap="round">';
+  // the sign: as wide as its words, with rainbow stripes under it
+  const t=data.song[0].w||'Alphabet song';let fs=(land?34:38)*u*LOOK.sign/100;fs=Math.min(fs,(WW-16*u)/(wide(t)+.24));
+  const tw=wide(t)*fs,sy=(land?5:12)*u,a=(WW-tw)/2,th=fs*.273*LOOK.line/100,ly=sy+fs*1.3,end=ly+th,cs=['#ff6b57','#ffb638','#5fdc97','#52c2ff','#a287ff'];
+  o+=`<defs><linearGradient id="bow" x1="0" y1="0" x2="0" y2="1">${cs.map((c,i)=>`<stop offset="${i/5}" stop-color="${c}"/><stop offset="${(i+1)/5}" stop-color="${c}"/>`).join('')}</linearGradient></defs>`;
+  o+=`<g class="letter" data-k="song" tabindex="0" role="button" aria-label="Play the alphabet song"><rect class="hit" x="${a-10*u}" y="0" width="${tw+20*u}" height="${end+2*u}" rx="${10*u}" fill="transparent"/><g class="in">${word(esc(t),WW/2,sy+fs*.96,fs,'#fff0a3',.2,'middle')}<rect x="${a}" y="${ly}" width="${tw}" height="${th}" rx="${th/2}" fill="${INK}" stroke="${INK}" stroke-width="${fs*.13}"/><rect x="${a}" y="${ly}" width="${tw}" height="${th}" rx="${th/2}" fill="url(#bow)"/></g></g>`;
+  // the letters float in front of the roladins; standing up, they also fill the ceiling
+  const e=LOOK.letters/100,[l,q,r,b]=wall,m=(q+b)/2,hh=(b-q)*e,ty=end+(land?3:8)*u;
+  const x0=Math.max(6*u,WW/2+(l-WW/2)*e),x1=Math.min(WW-6*u,WW/2+(r-WW/2)*e);let y0=land?Math.max(ty,m-hh*.52):ty,y1=Math.min(HH-8*u,m+hh*.48);if(y1<y0+30*u)y1=Math.min(HH-8*u,y0+hh);
+  const rows=ROWS[land?'land':'port'],gap=land?.26:.24,rs=[];let n=0;for(const c of rows){const ks=K.slice(n,n+c),ws=ks.map(k=>wide(k)+wide(k.toLowerCase()));rs.push([ks,ws,ws.reduce((a,b)=>a+b,0),n]);n+=c}
+  const mw=Math.max(...rs.map(q=>q[2]+gap*(q[0].length-1)))+.14,em=Math.min((x1-x0)/mw,(y1-y0)/rows.length/.99),pitch=Math.min((y1-y0)/rows.length,em*1.22),top=y0+(y1-y0-pitch*rows.length)/2;
+  rs.forEach(([ks,ws,sum,n],i)=>{const g=Math.min(((x1-x0)/em-.14-sum)/(ks.length-1),gap*1.7);let x=(x0+x1)/2-(sum+g*(ks.length-1))*em/2;const y=top+pitch*(i+.5)+em*.27;
+    ks.forEach((k,j)=>{const c=tint(k);pos[k]={x,y,em,c};
+      o+=`<g class="letter" data-k="${k}" tabindex="0" role="button" aria-label="Letter ${k}"><rect class="hit" x="${n1(x-g*em/2)}" y="${n1(y-em*.27-pitch/2)}" width="${n1((ws[j]+g)*em)}" height="${n1(pitch)}" rx="${n1(em*.12)}" fill="transparent"/><g class="in">${word(k,x,y,em,c,.11)}${word(k.toLowerCase(),x+wide(k)*em,y,em,c,.11)}</g></g>`;
+      x+=(ws[j]+g)*em})});
+  world.setAttribute('viewBox',`0 0 ${WW} ${HH}`);world.innerHTML=o+'</g>';
+}
+// The lettering is measured again once the font has arrived.
+document.fonts?.load(`600 40px Fredoka`,'Aa').then(()=>{for(const k in holes)delete holes[k];const go=()=>busy?setTimeout(go,300):draw();go()}).catch(()=>{});
+
+// ---- through the window and back ----
+const show=$('show'),vid=$('vid'),card=$('card'),still=matchMedia('(prefers-reduced-motion:reduce)');
+function frame(k,t){
+  const p=pos[k],a=hole(k),X=p.x+a.x*p.em,Y=p.y+a.y*p.em,r=a.r*p.em,full=Math.hypot(WW,HH)*.56/r,top=Math.min(full,40),sm=(a,b)=>{const v=Math.min(1,Math.max(0,(t-a)/(b-a)));return v*v*(3-2*v)};
+  const e=t<.5?4*t*t*t:1-((-2*t+2)**3)/2,s=Math.exp(Math.log(top)*e),qx=X+(WW/2-X)*e,qy=Y+(HH/2-Y)*e;
+  $('cam')?.setAttribute('transform',`translate(${qx-s*X} ${qy-s*Y}) scale(${s})`);room.style.transform=`translate(${qx-s*X}px,${qy-s*Y}px) scale(${s})`;
+  if(t>=1){show.style.clipPath=vid.style.transform=card.style.transform='none';return}
+  // the opening follows the letter's own hole, then widens past it at the end of the zoom
+  const g=(a.open?1:sm(0,.14))*(1+(full/top-1)*sm(.42,1))*p.em*s;
+  // the video sits inside the opening from the start and grows with it, then settles to its normal size
+  const xs=a.pts.map(p=>p[0]*g),ys=a.pts.map(p=>p[1]*g),l=Math.min(...xs),q=Math.max(...xs),n=Math.min(...ys),b=Math.max(...ys),
+    fit=(el,vw,vh)=>{const m=sm(.72,1),z=Math.max((q-l)/vw,(b-n)/vh,.002)*1.03,Z=z*(1-m)+m;el.style.transform=`translate(${(qx+(l+q)/2-WW/2)*(1-m)}px,${(qy+(n+b)/2-HH/2)*(1-m)}px) scale(${Z})`};
+  fit(vid,...seen);fit(card,Math.min(WW,HH)*.8,Math.min(WW,HH)*.8);
+  show.style.clipPath='polygon('+a.pts.map(([u,b])=>`${u*g+qx}px ${b*g+qy}px`).join()+')';
+}
+const zoom=(k,a,b)=>new Promise(ok=>{const ms=still.matches?1:a<b?1700:1300,t0=performance.now();const step=now=>{const u=Math.min(1,Math.max(0,(now-t0)/ms));frame(k,a+(b-a)*u);u<1?requestAnimationFrame(step):ok()};requestAnimationFrame(step)});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// ---- the words at bottom left and the emoji at bottom right. Picked in the caption studio; every number is a percentage of the screen's shorter side, except line, which is a percentage of the letter size. ----
+const CAPTION={land:{size:10,x:4,y:0,line:21,es:24,ex:5,ey:4},port:{size:8.5,x:4,y:4,line:19,es:25,ex:5,ey:5}};
+// ---- the video's size: it fills the screen when it can, but never loses more than CROP from any edge. The letter's color fills what is left. ----
+const CROP=.05;let seen=[1,1];
+function shape(){
+  const W=$('stage').clientWidth,H=$('stage').clientHeight,vw=vid.videoWidth||W,vh=vid.videoHeight||H,all=Math.min(W/vw,H/vh),s=(vw>vh)===(W>H)?Math.min(Math.max(W/vw,H/vh),all/(1-2*CROP)):all,w=Math.ceil(vw*s),h=Math.ceil(vh*s);
+  Object.assign(vid.style,{width:w+'px',height:h+'px',left:(W-w)/2+'px',top:(H-h)/2+'px'});seen=[Math.min(w,W),Math.min(h,H)];
+}
+function label(){
+  shape();
+  const W=$('stage').clientWidth,H=$('stage').clientHeight,v=CAPTION[W>H?'land':'port'],m=Math.min(W,H)/100,t=$('capt'),e=$('emo'),box=v.es*m*1.12;
+  // Never on the seam between the video and the color beside it: inside the video when the color is a slim strip, wholly on the color when it is wide enough.
+  const sx=(W-seen[0])/2,sy=(H-seen[1])/2,beside=sx>=box+v.ex*m*1.5,X=beside?0:sx,Y=sy>=box+v.ey*m*1.5?0:sy;
+  Object.assign(e.style,{right:X+v.ex*m+'px',bottom:Y+v.ey*m+'px',width:box+'px',height:box+'px',fontSize:v.es*m+'px'});
+  Object.assign(t.style,{left:X+v.x*m+'px',bottom:Y+v.y*m+'px',fontSize:v.size*m+'px'});t.style.setProperty('--o',v.line/100+'em');
+  const free=beside?sx-v.x*m:W-2*X-v.x*m-(e.hidden?v.x*m:v.ex*m+box+2*m);if(t.offsetWidth>free)t.style.fontSize=v.size*m*free/t.offsetWidth+'px'; // long words get smaller instead of touching the emoji
+}
+let stop=null;
+const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.8;u.pitch=1.15;speechSynthesis.speak(u)}catch{}};
+
+// A moment of silence, played inside the first tap, is what lets an iPhone play sound afterwards.
+const HUSH=URL.createObjectURL(new Blob([Uint8Array.from(atob('UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAAA='),c=>c.charCodeAt(0)),new Uint8Array(800).fill(128)],{type:'audio/wav'}));
+// Plays the clip to its end. Resolves true only if it really played; a false start is tried again.
+async function watch(url,gone){
+  for(let n=0;n<4;n++){
+    if(n){await wait(250*n);vid.src=url}
+    const how=await new Promise(res=>{
+      let top=0,still=0,held=0;const from=vid.currentTime,over=v=>{clearInterval(t);vid.onended=vid.onerror=null;res(v)};
+      const seen=()=>{top=Math.max(top,vid.currentTime-from);return top>Math.min(.5,(vid.duration||1)/2)};
+      vid.onended=()=>over(seen()?'done':'again');vid.onerror=()=>over('again');gone.then(()=>over('quit'));
+      const t=setInterval(()=>{const was=top,ok=seen();if(top>was)return still=held=0;still+=200;
+        if(vid.paused&&!vid.ended&&(held+=200)>=600){held=0;vid.play().catch(()=>{})}
+        if(still>(ok?9000:4000))over(ok?'done':'again')},200);
+      vid.play().catch(()=>{});
+    });
+    if(how!=='again')return true;
+  }
+  return false;
+}
+async function play(k,s=pick(k)){
+  if(k==='song')return sing(s);
+  const song=k==='song';
+  if(busy)return;busy=true;clearTimeout(idle);
+  const ready=urls[s.a],line=song?s.w||'Alphabet song':s.w?`${k} is for ${s.w}`:k+k.toLowerCase(),pic=emoji(s);let arrived=false,quit=false;
+  const gone=new Promise(r=>{stop=()=>{quit=true;r()}}),or=p=>Promise.race([p,gone]);
+  show.style.setProperty('--c',pos[k].c);$('capt').textContent=$('capt').dataset.t=line;$('emo').textContent=pic;$('pic').textContent=song?'🎶':pic||s.w||k;$('pic').style.fontSize=song||pic?'':'min(17vmin,110px)';
+  const face=v=>{$('card').hidden=v;vid.hidden=!v;$('emo').hidden=!v||!pic;label()}; // without a video, the big picture in the middle is the emoji
+  show.hidden=false;face(!!ready);$('pic').classList.toggle('wait',!!s.a&&!ready);$('gate').hidden=true;frame(k,0);
+  vid.onended=vid.onerror=null;vid.onloadedmetadata=label;
+  let primed=null;
+  if(s.a){vid.src=ready||HUSH;primed=vid.play().then(()=>{if(!arrived&&ready){vid.pause();if(vid.currentTime>.05)return new Promise(r=>{vid.onseeked=r;vid.currentTime=0})}}).catch(()=>{})}
+  await zoom(k,0,1);
+  let ok=false;
+  if(s.a&&!quit){
+    const url=ready||await or(Promise.race([clip(s.a).catch(()=>null),wait(30000)]));
+    if(url&&!quit){await or(Promise.race([primed,wait(1200)]));arrived=true;if(!ready)vid.src=url;face(true);if(!quit)ok=await watch(url,gone)}
+  }
+  arrived=true;
+  if(!ok&&!quit){
+    vid.pause();face(false);$('pic').classList.remove('wait');
+    if(song)for(const c of K){if(quit)break;$('pic').textContent=c+c.toLowerCase();say(c.toLowerCase());await or(wait(800))}
+    else{say(line);await or(wait(3000))}
+  }
+  vid.pause();try{speechSynthesis.cancel()}catch{}
+  draw();await zoom(k,1,0);
+  show.hidden=true;vid.onloadedmetadata=vid.onseeked=null;vid.removeAttribute('src');vid.load();stop=null;$('gate').hidden=false;$('cam')?.removeAttribute('transform');room.style.transform='';
+  busy=false;nudge();
+}
+// ---- the sign: the letters dance while the song plays. Other taps wait; tapping the sign again stops it. ----
+const tune=new Audio();
+async function sing(s=data.song[0]){
+  if(busy)return;busy=true;clearTimeout(idle);$('gate').hidden=true;
+  let quit=false;const gone=new Promise(r=>{stop=()=>{quit=true;r()}}),or=p=>Promise.race([p,gone]),at=k=>world.querySelector(`[data-k="${k}"]`);
+  let ok=false;
+  if(s.a){
+    tune.src=urls[s.a]||HUSH;const first=tune.play().catch(()=>{});
+    const url=urls[s.a]||await or(Promise.race([clip(s.a).catch(()=>null),wait(30000)]));
+    if(url&&!quit){await or(Promise.race([first,wait(1200)]));if(tune.src!==url){tune.src=url;await or(tune.play().catch(()=>{}))}
+      world.classList.add('sing');const end=new Promise(r=>{tune.onended=()=>r();tune.onerror=()=>r()});let over=false;end.then(()=>over=true);
+      for(let i=0;!over&&!quit&&i<2000;i++){hop(at(K[i%26]));await or(Promise.race([end,wait(420)]));if(tune.currentTime>.3)ok=true;else if(i>12)break}}
+  }
+  if(!ok&&!quit){world.classList.add('sing');for(const k of K){if(quit)break;hop(at(k));say(k.toLowerCase());await or(wait(800))}}
+  tune.pause();tune.onended=tune.onerror=null;try{speechSynthesis.cancel()}catch{}
+  world.classList.remove('sing');stop=null;$('gate').hidden=false;busy=false;nudge();
+}
+const hop=g=>{if(!g)return;g.classList.add('hop');setTimeout(()=>g.classList.remove('hop'),950)};
+function tap(g){if(!busy)play(g.dataset.k);else if(g.dataset.k==='song'&&world.classList.contains('sing'))stop?.()}
+world.addEventListener('click',e=>{const g=e.target.closest('.letter');if(g)tap(g)});
+world.addEventListener('keydown',e=>{const g=e.target.closest('.letter');if(g&&/^(Enter| )$/.test(e.key)){e.preventDefault();tap(g)}});
+$('home').onclick=()=>stop?.();
+const HINT=20000; // a letter hops only after this long without a touch, so it helps a stuck child and does not interrupt a busy one
+let idle;function nudge(){clearTimeout(idle);idle=setTimeout(()=>{if(!busy&&$('setup').hidden){const l=[...world.querySelectorAll('.letter')];if(l.length)hop(l[Math.random()*l.length|0])}nudge()},HINT)}
+world.addEventListener('pointerdown',()=>nudge()); // any touch starts the wait again
+addEventListener('gesturestart',e=>e.preventDefault());addEventListener('contextmenu',e=>e.preventDefault());
+
+// ---- iPhone clips are QuickTime (.mov); storage takes MP4. Same picture and sound, repacked, nothing re-encoded. ----
+const cc=(u,o)=>String.fromCharCode(...u.subarray(o,o+4)),str=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
+const u32=n=>new Uint8Array([n>>>24,n>>>16,n>>>8,n]);
+const join=a=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let i=0;for(const x of a){o.set(x,i);i+=x.length}return o};
+const box=(t,...c)=>{const b=join(c);return join([u32(b.length+8),str(t),b])};
+const kids=(u,o=0)=>{const l=[],d=new DataView(u.buffer,u.byteOffset,u.length);while(o+8<=u.length){let n=d.getUint32(o),s=8;if(n===1&&o+16<=u.length){n=Number(d.getBigUint64(o+8));s=16}if(n===0)n=u.length-o;if(n<s||o+n>u.length)break;l.push({t:cc(u,o+4),b:u.subarray(o+s,o+n)});o+=n}return l};
+const kid=(u,...path)=>{let b=u;for(const t of path){b=kids(b).find(k=>k.t===t)?.b;if(!b)return null}return b};
+function sampleEntry(type,e){
+  if(type==='vide')return box(e.t,e.b.subarray(0,78),...kids(e.b,78).filter(k=>!['fiel','clap','gama'].includes(k.t)).map(k=>k.t==='colr'&&cc(k.b,0)==='nclc'?box('colr',str('nclx'),k.b.subarray(4,10),new Uint8Array(1)):box(k.t,k.b)));
+  const v=e.b[9],rest=kids(e.b,28+(v===1?16:0)),es=rest.find(k=>k.t==='esds')?.b||kid(rest.find(k=>k.t==='wave')?.b||new Uint8Array(),'esds');
+  if(e.t!=='mp4a'||v>1||!es)throw Error('This clip has a kind of sound the game cannot save.');
+  const head=e.b.slice(0,28);head.fill(0,8,16);head[18]=0;head[19]=16;head.fill(0,20,24);
+  return box('mp4a',head,box('esds',es));
+}
+async function toMp4(f){
+  const top=[];let o=0;
+  while(o+8<=f.size){const h=new Uint8Array(await f.slice(o,o+16).arrayBuffer()),d=new DataView(h.buffer);let n=d.getUint32(0),s=8;if(n===1){n=Number(d.getBigUint64(8));s=16}if(!n)n=f.size-o;if(n<s||o+n>f.size)throw Error('This clip looks incomplete.');top.push({t:cc(h,4),o,n,s});o+=n}
+  const mv=top.find(x=>x.t==='moov'),md=top.filter(x=>x.t==='mdat');if(!mv||!md.length)throw Error('This does not look like a normal phone video.');
+  const moov=new Uint8Array(await f.slice(mv.o+mv.s,mv.o+mv.n).arrayBuffer()),used={};
+  const tracks=kids(moov).filter(k=>k.t==='trak').filter(k=>{const hd=kid(k.b,'mdia','hdlr'),type=hd&&cc(hd,8),e=kids(kid(k.b,'mdia','minf','stbl','stsd')||new Uint8Array(),8)[0];if(!e||used[type]||!(type==='vide'||type==='soun'&&e.t==='mp4a'))return false;k.type=type;return used[type]=true});
+  if(!used.vide)throw Error('No picture found in this clip.');
+  const ftyp=box('ftyp',str('isom'),u32(512),str('isomiso2mp41'));
+  const build=shift=>{
+    const table=k=>{const big=k.t==='co64',d=new DataView(k.b.buffer,k.b.byteOffset,k.b.length),n=d.getUint32(4),out=[];for(let i=0;i<n;i++)out.push(u32(shift(big?Number(d.getBigUint64(8+i*8)):d.getUint32(8+i*4))));return box('stco',new Uint8Array(4),u32(n),...out)};
+    const trak=k=>box('trak',...kids(k.b).filter(x=>['tkhd','edts','mdia'].includes(x.t)).map(x=>x.t!=='mdia'?box(x.t,x.b):box('mdia',...kids(x.b).filter(y=>['mdhd','hdlr','minf'].includes(y.t)).map(y=>{
+      if(y.t==='mdhd')return box('mdhd',y.b);
+      if(y.t==='hdlr')return box('hdlr',new Uint8Array(8),str(k.type),new Uint8Array(12),str((k.type==='vide'?'Video':'Sound')+'\0'));
+      const stbl=kids(kid(y.b,'stbl')).filter(z=>['stsd','stts','ctts','cslg','stss','stsc','stsz','stco','co64','sdtp','sgpd','sbgp'].includes(z.t)).map(z=>z.t==='stsd'?box('stsd',new Uint8Array(4),u32(1),sampleEntry(k.type,kids(z.b,8)[0])):z.t==='stco'||z.t==='co64'?table(z):box(z.t,z.b));
+      return box('minf',k.type==='vide'?box('vmhd',new Uint8Array([0,0,0,1]),new Uint8Array(8)):box('smhd',new Uint8Array(8)),box('dinf',box('dref',new Uint8Array(4),u32(1),box('url ',new Uint8Array([0,0,0,1])))),box('stbl',...stbl));
+    }))));
+    return box('moov',box('mvhd',kid(moov,'mvhd')),...tracks.map(trak));
+  };
+  let at=ftyp.length+build(()=>0).length;const map=md.map(m=>{const x={from:m.o,to:m.o+m.n,by:at-m.o};at+=m.n;return x});
+  const shift=v=>{const m=map.find(m=>v>=m.from&&v<m.to);if(!m)throw Error('This clip looks incomplete.');return v+m.by};
+  return new Blob([ftyp,build(shift),...md.map(m=>f.slice(m.o,m.o+m.n))],{type:'video/mp4'});
+}
+
+// ---- grown-ups ----
+let held;const gate=$('gate');
+const open=()=>{gate.classList.remove('hold');$('tip').hidden=true;$('setup').hidden=false;render()};
+gate.onpointerdown=()=>{gate.classList.add('hold');$('tip').hidden=false;held=setTimeout(open,1500)};
+const let_=()=>{clearTimeout(held);gate.classList.remove('hold');setTimeout(()=>$('tip').hidden=true,900)};
+gate.onpointerup=gate.onpointercancel=gate.onpointerleave=let_;
+gate.onkeydown=e=>{if(e.key==='Enter')open()};
+$('done').onclick=()=>{$('setup').hidden=true;draw();nudge()};
+
+let ready=false,chain=Promise.resolve();
+const state=(t,bad)=>{$('state').textContent=t;$('state').classList.toggle('bad',!!bad)};
+function save(k){
+  const doc={k,slots:data[k].filter(s=>!s.p).map(({id,w,a,e})=>({id,w,...a?{a}:{},...e?{e}:{}}))};
+  return chain=chain.then(()=>tx('meta','readwrite',o=>o.put(doc,k))).then(()=>true,()=>{state('That last change was not saved. The device may be out of space.',true);return false});
+}
+const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
+const note={},rows={},secs={};let target=null;
+const has=s=>!!s.a;
+const choose=(k,s)=>{target=[k,s];const f=$('file');f.multiple=!s;f.value='';f.click()};
+// Only the buttons and the note are redrawn, so a word being typed is never interrupted.
+function refresh(k,s){
+  const x=rows[s.id];if(!x)return;const b=(t,f,c='')=>el('button',{className:c,textContent:t,onclick:f,disabled:!ready||!!s.p});
+  const rm=b(has(s)?'Remove':'Remove word',()=>{
+    if(!rm.dataset.y){rm.dataset.y=1;rm.textContent='Tap again to remove';setTimeout(()=>{delete rm.dataset.y;rm.textContent=has(s)?'Remove':'Remove word'},3000);return}
+    const a=s.a;delete note[s.id];if(data[k].length>1)data[k]=data[k].filter(x=>x!==s);else delete s.a;
+    save(k).then(ok=>{if(ok)drop(a)});section(k)});
+  x.acts.replaceChildren(...has(s)?[b('Watch',()=>{$('setup').hidden=true;draw();play(k,s)}),b('Replace',()=>choose(k,s)),rm]:[b('Add video',()=>choose(k,s),'add'),...data[k].length>1?[rm]:[]]);
+  const m=note[s.id]||(has(s)?'Saved on this device.':'');x.note.textContent=m;x.note.hidden=!m;tally();
+}
+function row(k,s,n){
+  const song=k==='song',inp=el('input',{id:'w-'+s.id,value:s.w,maxLength:40,autocomplete:'off',disabled:!ready,placeholder:song?'Words on the sign':`Word, like ${starter[k][0].w}`,oninput(){s.w=inp.value.trim();delete s.e},onchange(){save(k)}});
+  inp.setAttribute('aria-label',song?'Words on the sign':`${k}, word ${n+1}`);
+  rows[s.id]={acts:el('div',{className:'acts'}),note:el('p',{className:'note'})};
+  const d=el('div',{className:'slot'},inp,rows[s.id].acts,rows[s.id].note);refresh(k,s);return d;
+}
+function section(k){
+  const song=k==='song';
+  secs[k].replaceChildren(...data[k].map((s,n)=>row(k,s,n)),...song?[]:[el('button',{className:'more',id:'more-'+k,textContent:'+ Add more videos for '+k,disabled:!ready,onclick:()=>choose(k,null)})]);
+}
+function tally(){const v=ALL.flatMap(k=>data[k]).filter(has).length,l=K.filter(k=>data[k].some(has)).length;const g=ALL.flatMap(k=>data[k]).filter(s=>urls[s.a]).length;$('count').textContent=`${v} video${v===1?'':'s'}, ${l} of 26 letters covered`+(g<v?`. Getting ready: ${g} of ${v}`:'')}
+function render(){
+  $('list').replaceChildren(el('p',{className:'note',textContent:'The sign and its song. Tapping the sign plays only the sound'}),...ALL.flatMap((k,i)=>{
+    const h=el('h2',{textContent:k==='song'?'♪':k+k.toLowerCase()});h.style.color=k==='song'?'#fff0a3':tint(k);secs[k]=el('div');section(k);
+    const sec=el('section',{className:'l'},h,secs[k]);return i===1?[el('p',{className:'note',textContent:'Letters. With several videos, each tap plays one at random. Words without a video only show while the letter has none.'}),sec]:[sec]}));
+  tally();
+}
+function drop(a){if(!a)return;if(urls[a])URL.revokeObjectURL(urls[a]);delete urls[a];delClip(a)}
+$('file').onchange=async e=>{
+  const fs=[...e.target.files];if(!fs.length||!target)return;const[k,one]=target;target=null;
+  // Clips picked with "Add more" each get their own line right away, so the words can be typed while they save.
+  const jobs=one?[[one,fs[0]]]:fs.map((f,i)=>{const s={id:`${k}-${Date.now()}-${i}`,w:''};data[k].push(s);return[s,f]});
+  for(const[s]of jobs){s.p=1;note[s.id]='Waiting to save…'}
+  if(one)refresh(k,one);else{section(k);if(jobs.length===1)$('w-'+jobs[0][0].id)?.focus()}
+  for(const[s,f]of jobs)await store(k,s,f,!one);
+};
+async function store(k,s,f,fresh){
+  const old=s.a,tell=t=>{note[s.id]=t;refresh(k,s)};
+  try{
+    tell('Getting the clip ready…');
+    let v=f;const h=new Uint8Array(await f.slice(0,12).arrayBuffer());
+    if(f.type==='video/quicktime'||cc(h,4)==='ftyp'&&cc(h,8)==='qt  '||/\.mov$/i.test(f.name))v=await toMp4(f).catch(()=>f);
+    tell('Saving…');
+    const up={id:await putClip(v)};
+    urls[up.id]=URL.createObjectURL(v);s.a=up.id;delete s.p;
+    if(!await save(k)){if(old)s.a=old;else delete s.a;throw Error('The device may be out of space.')}
+    if(old)drop(old);
+    tell('Saved on this device.');
+  }catch(x){delete s.p;tell('Not saved. '+(x?.message||'Something went wrong.')+' ')}
+}
+
+draw();nudge();const ro=new ResizeObserver(()=>{if(!busy)draw();else{label();const t=setInterval(()=>{if(!busy){clearInterval(t);draw()}},300)}});ro.observe($('stage'));
+// ---- load a zip (or loose clips named like "A Apple.mp4") ----
+async function openZip(f){
+  const tail=f.slice(Math.max(0,f.size-66000)),t=new Uint8Array(await tail.arrayBuffer()),d=new DataView(t.buffer);let e=t.length-22;
+  while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('That file is not a complete zip. Download it again and retry.');
+  let n=d.getUint16(e+10,true),size=d.getUint32(e+12,true),at=d.getUint32(e+16,true);
+  if(at===0xffffffff||n===0xffff||size===0xffffffff){const l=e-20;if(l<0||d.getUint32(l,true)!==0x07064b50)throw Error('That zip could not be read.');const o=Number(d.getBigUint64(l+8,true)),z=new DataView(await f.slice(o,o+56).arrayBuffer());n=Number(z.getBigUint64(32,true));size=Number(z.getBigUint64(40,true));at=Number(z.getBigUint64(48,true))}
+  const u=new Uint8Array(await f.slice(at,at+size).arrayBuffer()),c=new DataView(u.buffer),out=[];let p=0;
+  for(let i=0;i<n&&p+46<=u.length;i++){
+    if(c.getUint32(p,true)!==0x02014b50)throw Error('That zip could not be read.');
+    const flags=c.getUint16(p+8,true),how=c.getUint16(p+10,true),nl=c.getUint16(p+28,true),xl=c.getUint16(p+30,true),cl=c.getUint16(p+32,true);
+    let cs=c.getUint32(p+20,true),us=c.getUint32(p+24,true),lo=c.getUint32(p+42,true);const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));
+    for(let x=p+46+nl,end=x+xl;x+4<=end;){const id=c.getUint16(x,true),l=c.getUint16(x+2,true);if(id===1){let y=x+4;const big=()=>{const v=Number(c.getBigUint64(y,true));y+=8;return v};if(us===0xffffffff)us=big();if(cs===0xffffffff)cs=big();if(lo===0xffffffff)lo=big()}x+=4+l}
+    p+=46+nl+xl+cl;if(name.endsWith('/')||/(^|\/)(__MACOSX|\.)/.test(name))continue;
+    out.push({name:name.split('/').pop().normalize('NFC'),async read(type){
+      if(flags&1)throw Error('That zip has a password. Ask for one without it.');
+      const h=new DataView(await f.slice(lo,lo+30).arrayBuffer()),s=lo+30+h.getUint16(26,true)+h.getUint16(28,true),raw=f.slice(s,s+cs,type);
+      if(raw.size!==cs)throw Error('That zip is incomplete. Download it again and retry.');
+      if(how===0)return raw;if(how!==8)throw Error('That zip uses a format this browser cannot open.');
+      return new Blob([await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob()],{type})}});
+  }
+  return out;
+}
+const isVid=n=>/\.(mp4|m4v|mov|webm)$/i.test(n),mime=n=>/webm$/i.test(n)?'video/webm':/mov$/i.test(n)?'video/quicktime':'video/mp4';
+const plays=url=>new Promise(r=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='metadata';const end=x=>{clearTimeout(t);v.onerror=v.onloadedmetadata=null;v.removeAttribute('src');v.load();r(x)},t=setTimeout(()=>end(true),4000);v.onerror=()=>end(false);v.onloadedmetadata=()=>end(v.videoWidth>0);v.src=url});
+$('load').onclick=()=>{$('zipfile').value='';$('zipfile').click()};
+$('zipfile').onchange=async e=>{
+  const fs=[...e.target.files];if(!fs.length)return;const tell=t=>{$('loadnote').hidden=false;$('loadnote').textContent=t},made=[];$('load').disabled=true;
+  try{
+    tell('Opening…');let list=[];
+    for(const f of fs)list.push(...isVid(f.name)?[{name:f.name,read:async()=>f}]:await openZip(f));
+    const man=list.find(x=>x.name==='game.json'),next=JSON.parse(JSON.stringify(man?starter:data)),jobs=[];
+    if(man){
+      const j=JSON.parse(await(await man.read('application/json')).text());if(j?.format!=='alphabet-hills'||!j.letters)throw Error('That zip is not for this game.');
+      for(const k of ALL){const l=j.letters[k];if(!Array.isArray(l)||!l.length)continue;
+        next[k]=l.slice(0,k==='song'?1:60).map((m,i)=>{const s={id:`${k}-${Date.now()}-${i}`,w:typeof m?.w==='string'?m.w.slice(0,40):'',...typeof m?.e==='string'&&m.e?{e:m.e.slice(0,20)}:{}};
+          if(m?.f){const f=list.find(x=>x.name===String(m.f).normalize('NFC'));if(!f)throw Error(`The zip is missing the video for ${s.w||k}.`);jobs.push([s,f])}return s})}
+    }else for(const f of list.filter(x=>isVid(x.name))){
+      const b=f.name.replace(/\.\w+$/,''),m=b.match(/^([A-Za-z])[ _-]+(.+)$/);
+      if(/^song\b/i.test(b))jobs.push([next.song[0],f]);else if(m){const k=m[1].toUpperCase(),s={id:`${k}-${Date.now()}-${jobs.length}`,w:m[2].replace(/_/g,' ').slice(0,40)};next[k].push(s);jobs.push([s,f])}
+    }
+    if(!jobs.length)throw Error('No videos for this game were found in there.');
+    navigator.storage?.persist?.().catch(()=>{});
+    for(const[i,[s,f]]of jobs.entries()){tell(`Copying ${i+1} of ${jobs.length}… keep this open.`);
+      let b=await f.read(mime(f.name));if(/mov$/i.test(f.name))b=await toMp4(b).catch(()=>b);s.a=await putClip(b);made.push(s.a)}
+    const old=ALL.flatMap(k=>data[k]).map(s=>s.a).filter(Boolean),keep=new Set(ALL.flatMap(k=>next[k]).map(s=>s.a));
+    await tx('meta','readwrite',o=>{for(const k of ALL)o.put({k,slots:next[k]},k)});made.length=0;
+    for(const k of ALL)data[k]=next[k];for(const k in note)delete note[k];
+    for(const a of old)if(!keep.has(a)){if(urls[a])URL.revokeObjectURL(urls[a]);delete urls[a];delClip(a)}
+    await warm();draw();render();
+    const bad=[];for(const[i,[s]]of jobs.entries()){tell(`Checking ${i+1} of ${jobs.length}…`);if(!await plays(urls[s.a]))bad.push(s.w||'a clip with no word')}
+    tell(`${jobs.length} videos loaded.`+(bad.length?` This device cannot play: ${bad.join(', ')}. Those need to be filmed again with iPhone Settings > Camera > Formats > Most Compatible.`:' All set.'));
+  }catch(x){for(const a of made)delClip(a);tell((x?.name==='QuotaExceededError'?'There is not enough free space on this device.':x instanceof SyntaxError?'That zip could not be read.':x?.message||'Something went wrong.')+' Nothing was changed.')}
+  $('load').disabled=false;
+};
+
+// ---- install and offline ----
+const alone=matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches||navigator.standalone===true;
+const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+$('inst').hidden=alone;
+if(apple)$('how').textContent='In Safari, tap Share, then Add to Home Screen. Open the game from its new icon and load the videos there. Videos loaded in Safari do not carry over to the icon.';
+let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});
+$('install').onclick=async()=>{ask?.prompt();await ask?.userChoice;ask=null;$('install').hidden=true};
+addEventListener('appinstalled',()=>{$('inst').hidden=true});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
+else $('off').textContent='This browser cannot play offline.';
+
+(async()=>{
+  try{const got={};for(const v of await tx('meta','readonly',o=>o.getAll()))got[v.k]=v.slots;take(got);ready=true;state('To change a letter, edit its words or videos below.')}
+  catch{state('This browser is not allowing storage. Turn off private browsing and try again.',true)}
+  await warm();if(!busy)draw();if(!$('setup').hidden)render();
+  if(!alone&&!ALL.some(k=>data[k].some(s=>s.a)))open();
+})();
+}
+</script>
+</body>
+</html>

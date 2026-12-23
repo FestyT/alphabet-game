@@ -139,25 +139,35 @@ const ALL=['song',...K],starter=JSON.parse(JSON.stringify(data));
 const take=o=>{for(const k of ALL)if(Array.isArray(o[k])&&o[k].length){const v=o[k].map(s=>({...s}));data[k]=v}};
 // Each letter has a list of videos. A tap takes the next from a shuffled pile, so all get a turn and none plays twice in a row.
 const pile={},last={};
-function pick(k){
-  const v=data[k].filter(s=>s.a),got=v.filter(s=>urls[s.a]),l=got.length?got:v.length?v:data[k];let p=(pile[k]||[]).filter(s=>l.includes(s));
+const nextUp={},fits=(k,s)=>s&&data[k].includes(s)&&(s.a||!data[k].some(x=>x.a));
+function deal(k){
+  const v=data[k].filter(s=>s.a),l=v.length?v:data[k];let p=(pile[k]||[]).filter(s=>l.includes(s));
   if(!p.length){p=[...l];for(let i=p.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[p[i],p[j]]=[p[j],p[i]]}if(p.length>1&&p.at(-1)===last[k])p.unshift(p.pop())}
   last[k]=p.pop();pile[k]=p;return last[k];
 }
+// The next video for each letter is chosen ahead of time and is the only one of that letter held in memory, to go easy on phones.
+const pick=k=>{const s=fits(k,nextUp[k])?nextUp[k]:deal(k);nextUp[k]=null;return s};
+const prep=async k=>{if(!fits(k,nextUp[k]))nextUp[k]=deal(k);const a=nextUp[k].a;if(a)await clip(a).catch(()=>{})};
+const free=k=>{for(const s of data[k])if(s!==nextUp[k]&&urls[s.a]){URL.revokeObjectURL(urls[s.a]);delete urls[s.a]}};
 
 // ---- everything lives in this browser's own storage on this device ----
-const idb=new Promise((r,no)=>{const q=indexedDB.open('alphabet',1);q.onupgradeneeded=()=>{q.result.createObjectStore('clips');q.result.createObjectStore('meta')};q.onsuccess=()=>r(q.result);q.onerror=()=>no(q.error)});idb.catch(()=>{});
-const tx=async(store,mode,fn)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||q?.error||Error('Storage is not available.'))})};
-let serial=0;const putClip=async b=>{const id='c'+Date.now()+'-'+serial++;await tx('clips','readwrite',s=>s.put(b,id));return id};
+// The connection is opened again if the device drops it, which iPhones do now and then.
+let conn=null;const openDb=()=>conn??=new Promise((r,no)=>{const q=indexedDB.open('alphabet',1);q.onupgradeneeded=()=>{q.result.createObjectStore('clips');q.result.createObjectStore('meta')};q.onsuccess=()=>{const d=q.result;d.onclose=()=>{conn=null};r(d)};q.onerror=()=>{conn=null;no(q.error)}});
+const tx=async(store,mode,fn)=>{const d=await openDb();return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||q?.error||new DOMException('Storage is not available.','UnknownError'))})};
+const onScreen=()=>new Promise(r=>{if(!document.hidden)return r();const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)});
+// Tries again after a storage or file hiccup, and waits while the screen is locked or another app is in front.
+async function steady(fn){for(let n=0;;n++){await onScreen();try{return await fn()}catch(x){if(n>4||!(x instanceof DOMException)||x.name==='QuotaExceededError')throw x;const d=await conn?.catch(()=>null);conn=null;d?.close();await wait(300*2**n)}}}
+// Clips are kept as plain bytes, {b,t}. iPhones can refuse to store a Blob ("Error preparing Blob/File data").
+let serial=0;const putClip=async(v,id='c'+Date.now()+'-'+serial++)=>{const b=await v.arrayBuffer();await tx('clips','readwrite',s=>s.put({b,t:v.type||'video/mp4'},id));return id};
 const delClip=id=>tx('clips','readwrite',s=>s.delete(id)).catch(()=>{});
-const loadClip=async a=>{const b=await tx('clips','readonly',o=>o.get(a));if(!b)throw Error('missing');return b};
+const loadClip=a=>steady(async()=>{const v=await tx('clips','readonly',o=>o.get(a));if(!v)throw Error('missing');return v instanceof Blob?v:new Blob([v.b],{type:v.t})});
 // ---- clips in memory: a video only ever plays from a complete copy ----
 const urls={},getting={};
 const clip=a=>urls[a]?Promise.resolve(urls[a]):getting[a]??=loadClip(a).then(b=>urls[a]??=URL.createObjectURL(b)).finally(()=>{delete getting[a]});
-async function warm(){ // one video for every letter first, then the rest
-  const l=ALL.map(k=>data[k].filter(s=>s.a)),q=[];for(let n=0;l.some(v=>v[n]);n++)for(const v of l)if(v[n])q.push(v[n].a);
-  const go=async()=>{for(let a;a=q.shift();){try{await clip(a)}catch{}if(!$('setup').hidden)tally()}};
-  await Promise.all([go(),go(),go()]);
+let warming=false;
+async function warm(){
+  const q=[...ALL];warming=true;const go=async()=>{for(let k;k=q.shift();){await prep(k);if(!$('setup').hidden)tally()}};
+  await Promise.all([go(),go()]);warming=false;if(!$('setup').hidden)tally();
 }
 
 // ---- the room: a Florida room, modelled in feet and drawn once per screen size ----
@@ -447,20 +457,21 @@ async function play(k,s=pick(k)){
   let primed=null;
   if(s.a){vid.src=ready||HUSH;primed=vid.play().then(()=>{if(!arrived&&ready){vid.pause();if(vid.currentTime>.05)return new Promise(r=>{vid.onseeked=r;vid.currentTime=0})}}).catch(()=>{})}
   await zoom(k,0,1);
-  let ok=false;
+  prep(k);let ok=false;
   if(s.a&&!quit){
     const url=ready||await or(Promise.race([clip(s.a).catch(()=>null),wait(30000)]));
     if(url&&!quit){await or(Promise.race([primed,wait(1200)]));arrived=true;if(!ready)vid.src=url;face(true);if(!quit)ok=await watch(url,gone)}
   }
   arrived=true;
   if(!ok&&!quit){
+    if(urls[s.a]){URL.revokeObjectURL(urls[s.a]);delete urls[s.a]} // read it from storage again next time
     vid.pause();face(false);$('pic').classList.remove('wait');
     if(song)for(const c of K){if(quit)break;$('pic').textContent=c+c.toLowerCase();say(c.toLowerCase());await or(wait(800))}
     else{say(line);await or(wait(3000))}
   }
   vid.pause();try{speechSynthesis.cancel()}catch{}
   draw();await zoom(k,1,0);
-  show.hidden=true;vid.onloadedmetadata=vid.onseeked=null;vid.removeAttribute('src');vid.load();stop=null;$('gate').hidden=false;$('cam')?.removeAttribute('transform');room.style.transform='';
+  show.hidden=true;vid.onloadedmetadata=vid.onseeked=null;vid.removeAttribute('src');vid.load();free(k);prep(k);stop=null;$('gate').hidden=false;$('cam')?.removeAttribute('transform');room.style.transform='';
   busy=false;nudge();
 }
 // ---- the sign: the letters dance while the song plays. Other taps wait; tapping the sign again stops it. ----
@@ -566,7 +577,7 @@ function section(k){
   const song=k==='song';
   secs[k].replaceChildren(...data[k].map((s,n)=>row(k,s,n)),...song?[]:[el('button',{className:'more',id:'more-'+k,textContent:'+ Add more videos for '+k,disabled:!ready,onclick:()=>choose(k,null)})]);
 }
-function tally(){const v=ALL.flatMap(k=>data[k]).filter(has).length,l=K.filter(k=>data[k].some(has)).length;const g=ALL.flatMap(k=>data[k]).filter(s=>urls[s.a]).length;$('count').textContent=`${v} video${v===1?'':'s'}, ${l} of 26 letters covered`+(g<v?`. Getting ready: ${g} of ${v}`:'')}
+function tally(){const v=ALL.flatMap(k=>data[k]).filter(has).length,l=K.filter(k=>data[k].some(has)).length;$('count').textContent=`${v} video${v===1?'':'s'}, ${l} of 26 letters covered`+(warming&&v?'. Getting ready…':'')}
 function render(){
   $('list').replaceChildren(el('p',{className:'note',textContent:'The sign and its song. Tapping the sign plays only the sound'}),...ALL.flatMap((k,i)=>{
     const h=el('h2',{textContent:k==='song'?'♪':k+k.toLowerCase()});h.style.color=k==='song'?'#fff0a3':tint(k);secs[k]=el('div');section(k);
@@ -589,7 +600,7 @@ async function store(k,s,f,fresh){
     let v=f;const h=new Uint8Array(await f.slice(0,12).arrayBuffer());
     if(f.type==='video/quicktime'||cc(h,4)==='ftyp'&&cc(h,8)==='qt  '||/\.mov$/i.test(f.name))v=await toMp4(f).catch(()=>f);
     tell('Saving…');
-    const up={id:await putClip(v)};
+    const up={id:await steady(()=>putClip(v))};
     urls[up.id]=URL.createObjectURL(v);s.a=up.id;delete s.p;
     if(!await save(k)){if(old)s.a=old;else delete s.a;throw Error('The device may be out of space.')}
     if(old)drop(old);
@@ -608,10 +619,10 @@ async function openZip(f){
   for(let i=0;i<n&&p+46<=u.length;i++){
     if(c.getUint32(p,true)!==0x02014b50)throw Error('That zip could not be read.');
     const flags=c.getUint16(p+8,true),how=c.getUint16(p+10,true),nl=c.getUint16(p+28,true),xl=c.getUint16(p+30,true),cl=c.getUint16(p+32,true);
-    let cs=c.getUint32(p+20,true),us=c.getUint32(p+24,true),lo=c.getUint32(p+42,true);const name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));
+    let cs=c.getUint32(p+20,true),us=c.getUint32(p+24,true),lo=c.getUint32(p+42,true);const sum=c.getUint32(p+16,true),name=new TextDecoder().decode(u.subarray(p+46,p+46+nl));
     for(let x=p+46+nl,end=x+xl;x+4<=end;){const id=c.getUint16(x,true),l=c.getUint16(x+2,true);if(id===1){let y=x+4;const big=()=>{const v=Number(c.getBigUint64(y,true));y+=8;return v};if(us===0xffffffff)us=big();if(cs===0xffffffff)cs=big();if(lo===0xffffffff)lo=big()}x+=4+l}
     p+=46+nl+xl+cl;if(name.endsWith('/')||/(^|\/)(__MACOSX|\.)/.test(name))continue;
-    out.push({name:name.split('/').pop().normalize('NFC'),async read(type){
+    out.push({name:name.split('/').pop().normalize('NFC'),key:`z${sum.toString(16)}-${us}`,async read(type){
       if(flags&1)throw Error('That zip has a password. Ask for one without it.');
       const h=new DataView(await f.slice(lo,lo+30).arrayBuffer()),s=lo+30+h.getUint16(26,true)+h.getUint16(28,true),raw=f.slice(s,s+cs,type);
       if(raw.size!==cs)throw Error('That zip is incomplete. Download it again and retry.');
@@ -622,9 +633,12 @@ async function openZip(f){
 }
 const isVid=n=>/\.(mp4|m4v|mov|webm)$/i.test(n),mime=n=>/webm$/i.test(n)?'video/webm':/mov$/i.test(n)?'video/quicktime':'video/mp4';
 const plays=url=>new Promise(r=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='metadata';const end=x=>{clearTimeout(t);v.onerror=v.onloadedmetadata=null;v.removeAttribute('src');v.load();r(x)},t=setTimeout(()=>end(true),4000);v.onerror=()=>end(false);v.onloadedmetadata=()=>end(v.videoWidth>0);v.src=url});
+// Keeps the screen on while videos are copied, where the device allows it.
+let lock=null,want=false;const awake=async on=>{want=on;try{if(on&&!document.hidden)lock=await navigator.wakeLock?.request('screen');else if(!on){await lock?.release();lock=null}}catch{}};
+document.addEventListener('visibilitychange',()=>{if(want&&!document.hidden)awake(true)});
 $('load').onclick=()=>{$('zipfile').value='';$('zipfile').click()};
 $('zipfile').onchange=async e=>{
-  const fs=[...e.target.files];if(!fs.length)return;const tell=t=>{$('loadnote').hidden=false;$('loadnote').textContent=t},made=[];$('load').disabled=true;
+  const fs=[...e.target.files];if(!fs.length)return;const tell=t=>{$('loadnote').hidden=false;$('loadnote').textContent=t};$('load').disabled=true;
   try{
     tell('Opening…');let list=[];
     for(const f of fs)list.push(...isVid(f.name)?[{name:f.name,read:async()=>f}]:await openZip(f));
@@ -640,16 +654,23 @@ $('zipfile').onchange=async e=>{
     }
     if(!jobs.length)throw Error('No videos for this game were found in there.');
     navigator.storage?.persist?.().catch(()=>{});
+    awake(true);
+    // Each clip is filed under its fingerprint from the zip, so a load that stopped part way picks up where it left off.
+    const have=new Set(await steady(()=>tx('clips','readonly',o=>o.getAllKeys()))),keep=new Set();
     for(const[i,[s,f]]of jobs.entries()){tell(`Copying ${i+1} of ${jobs.length}… keep this open.`);
-      let b=await f.read(mime(f.name));if(/mov$/i.test(f.name))b=await toMp4(b).catch(()=>b);s.a=await putClip(b);made.push(s.a)}
-    const old=ALL.flatMap(k=>data[k]).map(s=>s.a).filter(Boolean),keep=new Set(ALL.flatMap(k=>next[k]).map(s=>s.a));
-    await tx('meta','readwrite',o=>{for(const k of ALL)o.put({k,slots:next[k]},k)});made.length=0;
+      let id=f.key;while(id&&keep.has(id))id+='+';
+      if(!id||!have.has(id))id=await steady(async()=>{let b=await f.read(mime(f.name));if(/mov$/i.test(f.name))b=await toMp4(b).catch(()=>b);return putClip(b,id)});
+      s.a=id;keep.add(id)}
+    for(const k of ALL)for(const s of next[k])if(s.a)keep.add(s.a);
+    await steady(()=>tx('meta','readwrite',o=>{for(const k of ALL)o.put({k,slots:next[k]},k)}));
     for(const k of ALL)data[k]=next[k];for(const k in note)delete note[k];
-    for(const a of old)if(!keep.has(a)){if(urls[a])URL.revokeObjectURL(urls[a]);delete urls[a];delClip(a)}
+for(const k in nextUp)delete nextUp[k];for(const a in urls)if(!keep.has(a)){URL.revokeObjectURL(urls[a]);delete urls[a]}
+    for(const a of await steady(()=>tx('clips','readonly',o=>o.getAllKeys())))if(!keep.has(a))await delClip(a);
     await warm();draw();render();
-    const bad=[];for(const[i,[s]]of jobs.entries()){tell(`Checking ${i+1} of ${jobs.length}…`);if(!await plays(urls[s.a]))bad.push(s.w||'a clip with no word')}
+    const bad=[];for(const[i,[s]]of jobs.entries()){tell(`Checking ${i+1} of ${jobs.length}…`);const u=URL.createObjectURL(await loadClip(s.a));if(!await plays(u))bad.push(s.w||'a clip with no word');URL.revokeObjectURL(u)}
     tell(`${jobs.length} videos loaded.`+(bad.length?` This device cannot play: ${bad.join(', ')}. Those need to be filmed again with iPhone Settings > Camera > Formats > Most Compatible.`:' All set.'));
-  }catch(x){for(const a of made)delClip(a);tell((x?.name==='QuotaExceededError'?'There is not enough free space on this device.':x instanceof SyntaxError?'That zip could not be read.':x?.message||'Something went wrong.')+' Nothing was changed.')}
+  }catch(x){tell(x?.name==='QuotaExceededError'?'There is not enough free space on this device. Free some up, then choose the zip again. It will carry on from here.':x instanceof SyntaxError?'That zip could not be read.':x instanceof DOMException?`The copy stopped part way. Choose the same zip again and it will carry on from here. (${x.name}: ${x.message})`:x?.message||'Something went wrong. Choose the zip again.')}
+  awake(false);
   $('load').disabled=false;
 };
 
@@ -661,7 +682,7 @@ if(apple)$('how').textContent='In Safari, tap Share, then Add to Home Screen. Op
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});
 $('install').onclick=async()=>{ask?.prompt();await ask?.userChoice;ask=null;$('install').hidden=true};
 addEventListener('appinstalled',()=>{$('inst').hidden=true});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet. Version 9.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
 else $('off').textContent='This browser cannot play offline.';
 
 (async()=>{

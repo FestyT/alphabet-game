@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Alphabet hills</title>
+<title>Alphabet Game</title>
 <meta name="description" content="Tap a letter, zoom through its window.">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data: 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' blob:; form-action 'none'">
@@ -11,6 +11,7 @@
 <link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Alphabet Game">
 <meta name="theme-color" content="#0d3b4a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -32,7 +33,6 @@ button{min-height:44px;border:0;border-radius:14px;cursor:pointer}
 <style>
 #stage{position:fixed;inset:0;touch-action:none;overflow:hidden}
 #room{position:absolute;left:0;top:0;width:100%;height:100%;display:block;transform-origin:0 0}
-#sheet{position:absolute;left:0;top:0;width:100%;height:100%;display:none;transform-origin:0 0;will-change:transform}
 #world{position:absolute;inset:0;width:100%;height:100%;display:block}
 #world text{font-family:Fredoka,ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;pointer-events:none}
 .letter{cursor:pointer;outline:none}
@@ -43,6 +43,7 @@ button{min-height:44px;border:0;border-radius:14px;cursor:pointer}
 .sing .letter:not(.hop) .in{animation:wig .84s ease-in-out infinite}
 .sing .letter:nth-of-type(2n):not(.hop) .in{animation-delay:-.42s}
 @keyframes hop{0%,100%{transform:none}15%{transform:scale(1.1,.86)}45%{transform:translateY(-14%) scale(.96,1.05)}75%{transform:scale(1.06,.93)}}
+#film{position:absolute;left:0;top:0;width:100%;height:100%;display:none;pointer-events:none;background:#0d3b4a}
 #show{position:absolute;inset:0;overflow:hidden;background:var(--c)}
 #show video{position:absolute}
 #card{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;color:#0d3b4a;text-align:center;padding:20px 20px 90px}
@@ -61,7 +62,6 @@ button{min-height:44px;border:0;border-radius:14px;cursor:pointer}
 </style>
 <main id="stage">
   <canvas id="room" aria-hidden="true"></canvas>
-  <canvas id="sheet" aria-hidden="true"></canvas>
   <svg id="world" role="group" aria-label="Alphabet. Tap a letter."></svg>
   <div id="show" hidden>
     <div id="card"><div id="pic"></div></div>
@@ -70,6 +70,7 @@ button{min-height:44px;border:0;border-radius:14px;cursor:pointer}
     <div id="emo" aria-hidden="true" hidden></div>
     <button id="home" aria-label="Back to the letters"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 5 8 14l9 9"/></svg></button>
   </div>
+  <canvas id="film" aria-hidden="true"></canvas>
   <button id="gate" aria-label="Grown-ups: press and hold"><svg width="48" height="48" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="21" stroke="#fff0a3" stroke-width="4" transform="rotate(-90 24 24)"/><path d="M15 18h18M15 24h18M15 30h18" stroke="#b9d6d8" stroke-width="3" stroke-linecap="round"/></svg></button>
   <div id="tip" role="status" hidden>Hold for grown-ups</div>
 </main>
@@ -361,29 +362,9 @@ function hole(ch){
   return holes[ch]={x:(cx-ox)/Z,y:(cy-oy)/Z,pts:pts.map(p=>[p[0]/Z,p[1]/Z]),r:Math.min(...pts.map(p=>Math.hypot(...p)))/Z,open:best.length>70};
 }
 
+const size=()=>$('stage').clientWidth+'x'+$('stage').clientHeight;let drawnAt='';
+let ops=[],bow=null; // what was drawn, for the zoom's ready-made pictures
 // ---- the scene ----
-// A flat picture of the letters and sign, used for the wide part of the zoom. Moving one picture is far lighter than redrawing 78 outlined words every frame, which made some computers stutter.
-const iPhone=/iPhone|iPod/.test(navigator.userAgent);
-let ops=[],bow=null,sheetKey='',sharp=0;
-function paintSheet(){
-  const key=[WW,HH,devicePixelRatio,wide('Aa'),data.song[0].w].join();if(iPhone||key===sheetKey||!bow||!WW)return;
-  try{const c=$('sheet'),d=devicePixelRatio||1,r=Math.min(d*2.5,Math.sqrt(8e6/(WW*HH)));c.width=Math.round(WW*r);c.height=Math.round(HH*r);
-    const g=c.getContext('2d'),q=document.createElement('canvas').getContext('2d'),both=(g,t,x,y,em,o,k,a)=>{g.font=`600 ${em}px ${FONT}`;g.textAlign=a==='middle'?'center':'left';g.lineJoin=g.lineCap='round';g.fillStyle=g.strokeStyle=k;g.lineWidth=em*o;g.strokeText(t,x,y);g.fillText(t,x,y)};g.scale(r,r);
-    const put=([t,x,y,em,k,o,a])=>{const w=(wide(t)+1)*em,h=em*1.9,l=(a==='middle'?x-w/2:x-em*.5),u=y-em*1.25;q.canvas.width=Math.ceil(w*r);q.canvas.height=Math.ceil(h*r);q.setTransform(r,0,0,r,-l*r,-u*r);both(q,t,x+em*.035,y+em*.075,em,o,'#04191f',a);g.globalAlpha=.38;g.drawImage(q.canvas,l,u,q.canvas.width/r,q.canvas.height/r);g.globalAlpha=1;both(g,t,x,y,em,o,INK,a);g.fillStyle=k;g.fillText(t,x,y)};
-    put(ops[0]);const{a,ly,tw,th,fs,cs}=bow,bar=()=>{g.beginPath();g.moveTo(a+th/2,ly);g.lineTo(a+tw-th/2,ly);g.arc(a+tw-th/2,ly+th/2,th/2,-Math.PI/2,Math.PI/2);g.lineTo(a+th/2,ly+th);g.arc(a+th/2,ly+th/2,th/2,Math.PI/2,Math.PI*1.5);g.closePath()};
-    bar();g.fillStyle=g.strokeStyle=INK;g.lineWidth=fs*.13;g.fill();g.stroke();const b=g.createLinearGradient(0,ly,0,ly+th);cs.forEach((k,i)=>{b.addColorStop(i/5,k);b.addColorStop((i+1)/5,k)});g.fillStyle=b;g.fill();
-    ops.slice(1).forEach(put);sharp=r/d;sheetKey=key;
-  }catch{sharp=0}
-}
-// Shows the flat picture while it is still sharp, then the real letters, and only those on screen.
-function letters(s,x,y){
-  if(iPhone)return void $('cam')?.setAttribute('transform',`translate(${x} ${y}) scale(${s})`); // already smooth there
-  const flat=sharp>1&&s<=sharp*1.15,c=$('sheet');c.style.display=flat?'block':'none';world.style.visibility=flat?'hidden':'';
-  if(flat)return void(c.style.transform=`translate(${x}px,${y}px) scale(${s})`);
-  $('cam')?.setAttribute('transform',`translate(${x} ${y}) scale(${s})`);
-  for(const g of world.querySelectorAll('.letter')){const p=pos[g.dataset.k],l=p?p.x-p.em*.3:0,t=p?p.y-p.em*1.1:0,w=p?p.em*2.6:WW,h=p?p.em*1.6:bow.end;g.style.display=l*s+x>WW||(l+w)*s+x<0||t*s+y>HH||(t+h)*s+y<0?'none':''}
-}
-const settle=()=>{$('sheet').style.display='none';world.style.visibility='';$('cam')?.removeAttribute('transform');for(const g of world.querySelectorAll('.letter'))g.style.display='';room.style.transform=''};
 const world=$('world'),room=$('room');let WW=0,HH=0,pos={},busy=false,wall=null,shot='';
 function draw(){
   WW=$('stage').clientWidth;HH=$('stage').clientHeight;if(!WW||!HH)return;
@@ -408,7 +389,7 @@ function draw(){
       o+=`<g class="letter" data-k="${k}" tabindex="0" role="button" aria-label="Letter ${k}"><rect class="hit" x="${n1(x-g*em/2)}" y="${n1(y-em*.27-pitch/2)}" width="${n1((ws[j]+g)*em)}" height="${n1(pitch)}" rx="${n1(em*.12)}" fill="transparent"/><g class="in">${word(k,x,y,em,c,.11)}${word(k.toLowerCase(),x+wide(k)*em,y,em,c,.11)}</g></g>`;
       x+=(ws[j]+g)*em})});
   world.setAttribute('viewBox',`0 0 ${WW} ${HH}`);world.innerHTML=o+'</g>';
-  bow={a,ly,tw,th,fs,cs,end};setTimeout(paintSheet,60);
+  bow={a,ly,tw,th,fs,cs};drawnAt=WW+'x'+HH;setTimeout(basePicture,60);
 }
 // The lettering is measured again once the font has arrived.
 document.fonts?.load(`600 40px Fredoka`,'Aa').then(()=>{for(const k in holes)delete holes[k];const go=()=>busy?setTimeout(go,300):draw();go()}).catch(()=>{});
@@ -418,7 +399,7 @@ const show=$('show'),vid=$('vid'),card=$('card'),still=matchMedia('(prefers-redu
 function frame(k,t){
   const p=pos[k],a=hole(k),X=p.x+a.x*p.em,Y=p.y+a.y*p.em,r=a.r*p.em,full=Math.hypot(WW,HH)*.56/r,top=Math.min(full,40),sm=(a,b)=>{const v=Math.min(1,Math.max(0,(t-a)/(b-a)));return v*v*(3-2*v)};
   const e=t<.5?4*t*t*t:1-((-2*t+2)**3)/2,s=Math.exp(Math.log(top)*e),qx=X+(WW/2-X)*e,qy=Y+(HH/2-Y)*e;
-  letters(s,qx-s*X,qy-s*Y);room.style.transform=`translate(${qx-s*X}px,${qy-s*Y}px) scale(${s})`;
+  $('cam')?.setAttribute('transform',`translate(${qx-s*X} ${qy-s*Y}) scale(${s})`);room.style.transform=`translate(${qx-s*X}px,${qy-s*Y}px) scale(${s})`;
   if(t>=1){show.style.clipPath=vid.style.transform=card.style.transform='none';return}
   // the opening follows the letter's own hole, then widens past it at the end of the zoom
   const g=(a.open?1:sm(0,.14))*(1+(full/top-1)*sm(.42,1))*p.em*s;
@@ -428,7 +409,95 @@ function frame(k,t){
   fit(vid,...seen);fit(card,Math.min(WW,HH)*.8,Math.min(WW,HH)*.8);
   show.style.clipPath='polygon('+a.pts.map(([u,b])=>`${u*g+qx}px ${b*g+qy}px`).join()+')';
 }
-const zoom=(k,a,b)=>new Promise(ok=>{const ms=still.matches?1:a<b?1700:1300,t0=performance.now();const step=now=>{const u=Math.min(1,Math.max(0,(now-t0)/ms));frame(k,a+(b-a)*u);u<1?requestAnimationFrame(step):ok()};requestAnimationFrame(step)});
+const zoom=(k,a,b)=>{const ms=still.matches?1:a<b?1700:1300;return film?filmZoom(k,a,b,ms).catch(()=>{film=false;$('film').style.display='none';return pageZoom(k,a,b,ms)}):pageZoom(k,a,b,ms)};
+const pageZoom=(k,a,b,ms)=>new Promise(ok=>{const t0=performance.now();const step=now=>{const u=Math.min(1,Math.max(0,(now-t0)/ms));frame(k,a+(b-a)*u);u<1?requestAnimationFrame(step):ok()};requestAnimationFrame(step)});
+// ---- the zoom on computers and Android: one canvas, a few ready-made pictures a frame, nothing redrawn ----
+// iPhones and iPads keep the page's own drawing in frame(), which is already smooth there. So does any device where this fails.
+const apple$=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+let film=!apple$,fine=1,shots=[],strip=null,arrow=null,baseKey='';
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+const crisp=()=>Math.min(devicePixelRatio||1,3,Math.sqrt(6e6/(WW*HH)))*fine;
+// Draws the sign and letters that touch the box x,y,w,h, at r pixels a unit. Same look as the SVG.
+function pictureOf(x0,y0,w0,h0,r){
+  const c=canvas(w0*r,h0*r),g=c.getContext('2d'),q=canvas(1,1).getContext('2d');r=c.width/w0;
+  const both=(g,t,x,y,em,o,k,a)=>{g.font=`600 ${em}px ${FONT}`;g.textAlign=a==='middle'?'center':'left';g.lineJoin=g.lineCap='round';g.fillStyle=g.strokeStyle=k;g.lineWidth=em*o;g.strokeText(t,x,y);g.fillText(t,x,y)};
+  g.setTransform(r,0,0,r,-x0*r,-y0*r);
+  const put=([t,x,y,em,k,o,a])=>{
+    const w=(wide(t)+1)*em,l0=a==='middle'?x-w/2:x-em*.5,u0=y-em*1.25,l=Math.max(l0,x0),u=Math.max(u0,y0),R=Math.min(l0+w,x0+w0),B=Math.min(u0+em*1.9,y0+h0);if(R<=l||B<=u)return;
+    q.canvas.width=Math.ceil((R-l)*r);q.canvas.height=Math.ceil((B-u)*r);q.setTransform(r,0,0,r,-l*r,-u*r);both(q,t,x+em*.035,y+em*.075,em,o,'#04191f',a);
+    g.globalAlpha=.38;g.drawImage(q.canvas,l,u,q.canvas.width/r,q.canvas.height/r);g.globalAlpha=1;both(g,t,x,y,em,o,INK,a);g.fillStyle=k;g.fillText(t,x,y)};
+  put(ops[0]);const{a,ly,tw,th,fs,cs}=bow;
+  if(ly<y0+h0&&ly+th*2>y0){const m=th/2,b=g.createLinearGradient(0,ly,0,ly+th);g.beginPath();g.arc(a+tw-m,ly+m,m,-Math.PI/2,Math.PI/2);g.arc(a+m,ly+m,m,Math.PI/2,Math.PI*1.5);g.closePath();g.fillStyle=g.strokeStyle=INK;g.lineWidth=fs*.13;g.fill();g.stroke();cs.forEach((k,i)=>{b.addColorStop(i/5,k);b.addColorStop((i+1)/5,k)});g.fillStyle=b;g.fill()}
+  ops.slice(1).forEach(put);return{c,r,x:x0,y:y0,w:c.width/r,h:c.height/r};
+}
+// The whole alphabet, made ahead of time. It is keyed by what was really drawn, so a new title or font always makes a new one.
+function basePicture(){
+  if(!film||!WW||!bow||busy)return;const key=JSON.stringify([WW,HH,devicePixelRatio,wide('Aa'),ops]);if(key===baseKey)return;
+  try{shots=[pictureOf(0,0,WW,HH,Math.min((devicePixelRatio||1)*2.5,Math.sqrt(6e6/(WW*HH))))];baseKey=key;closeKey=''}catch{film=false}
+}
+// The path of the zoom, shared by both ways of drawing it.
+function path(k,t){
+  const p=pos[k],a=hole(k),X=p.x+a.x*p.em,Y=p.y+a.y*p.em,r=a.r*p.em,full=Math.hypot(WW,HH)*.56/r,top=Math.min(full,40),sm=(a,b)=>{const v=Math.min(1,Math.max(0,(t-a)/(b-a)));return v*v*(3-2*v)};
+  const e=t<.5?4*t*t*t:1-((-2*t+2)**3)/2,s=Math.exp(Math.log(top)*e),qx=X+(WW/2-X)*e,qy=Y+(HH/2-Y)*e;
+  const g=(a.open?1:sm(0,.14))*(1+(full/top-1)*sm(.42,1))*p.em*s; // the opening
+  return{p,a,X,Y,s,qx,qy,g,sm};
+}
+// Before a zoom: close-ups of the tapped letter and its opening as a stencil. Made when the finger goes down, and kept for the way back out.
+let stencil=null,closeKey='';
+const reel=()=>{const r=crisp(),f=$('film'),w=Math.round(WW*r),h=Math.round(HH*r);if(f.width!==w||f.height!==h){f.width=w;f.height=h}return r};
+function closeUps(k){
+  basePicture2();const key=k+baseKey;if(key===closeKey)return;closeKey='';const r=Math.min(devicePixelRatio||1,3);
+  shots.length=1;
+  for(const from of[4.5,14]){let l=1e9,u=1e9,R=-1e9,B=-1e9;
+    for(let i=0;i<=60;i++){const v=path(k,i/60);if(v.s<from*.94)continue;const x=v.X-v.qx/v.s,y=v.Y-v.qy/v.s;l=Math.min(l,x);u=Math.min(u,y);R=Math.max(R,x+WW/v.s);B=Math.max(B,y+HH/v.s)}
+    if(R>l)shots.push({...pictureOf(l,u,R-l,B-u,Math.min(Math.sqrt(3.2e6/((R-l)*(B-u))),40*r)),from})}
+  const a=hole(k),m=Math.max(...a.pts.flat().map(Math.abs))*1.04,c=stencil?.c||canvas(1024,1024),g=c.getContext('2d'),z=512/m;
+  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,1024,1024);g.beginPath();a.pts.forEach(([x,y],i)=>g[i?'lineTo':'moveTo'](512+x*z,512+y*z));g.closePath();g.fill();stencil={c,m};closeKey=key;
+}
+function setFilm(k){closeUps(k);lettering(reel())}
+world.addEventListener('pointerdown',e=>{const k=e.target.closest('.letter')?.dataset.k;if(film&&!busy&&k&&k!=='song')try{closeUps(k)}catch{film=false}});
+const basePicture2=()=>{const b=busy;busy=false;basePicture();busy=b};
+// The words, the emoji and the back button, copied from where the page has them.
+function lettering(r){
+  const t=$('capt'),e=$('emo'),box=el=>{const b=el.getBoundingClientRect(),o=$('stage').getBoundingClientRect();return[b.left-o.left,b.top-o.top,b.width,b.height]},E=parseFloat(e.style.fontSize)||0,F=parseFloat(t.style.fontSize)||0;
+  const line=(g,s,f,x,y,lh,font)=>{g.font=font;const m=g.measureText(s),A=m.fontBoundingBoxAscent,D=m.fontBoundingBoxDescent;return y+(lh-A-D)/2+A};
+  const ct=HH-(parseFloat(t.style.bottom)||0)-F*1.95,et=e.hidden?HH:HH-parseFloat(e.style.bottom)-E*1.3,y0=Math.max(0,Math.min(ct,et)-4),c=canvas(WW*r,(HH-y0)*r),g=c.getContext('2d');g.setTransform(r,0,0,r,0,-y0*r);
+  {const x=parseFloat(t.style.left)+F*.7,s=t.textContent,y=line(g,s,F,x,HH-parseFloat(t.style.bottom)-F*1.5,F*1.15,`600 ${F}px ${FONT}`);
+    g.lineWidth=F*parseFloat(t.style.getPropertyValue('--o'));g.strokeStyle=g.fillStyle=INK;g.lineJoin='miter';g.miterLimit=4;g.shadowColor='#0000008c';g.shadowOffsetY=F*.05*r;g.shadowBlur=F*.16*r;g.strokeText(s,x,y);g.shadowColor='transparent';g.fillText(s,x,y);g.fillStyle='#fff';g.fillText(s,x,y)}
+  if(!e.hidden){const b=E*1.12,cx=WW-parseFloat(e.style.right)-b/2,cy=HH-parseFloat(e.style.bottom)-b/2,m=getComputedStyle(e).transform.match(/matrix\(([-\d.e]+), ([-\d.e]+)/);
+    g.save();g.translate(cx,cy);g.rotate(m?Math.atan2(+m[2],+m[1]):0);g.textAlign='center';g.fillStyle='#000';const y=line(g,e.textContent,E,0,-E/2,E,`500 ${E}px ${FONT}`);g.shadowColor='#00000080';g.shadowOffsetY=E*.03*r;g.shadowBlur=E*.09*r;g.fillText(e.textContent,0,y);g.restore()}
+  strip={c,y:y0,h:HH-y0};
+  arrow=canvas(56*r,56*r);{const h=arrow.getContext('2d');h.scale(r,r);h.fillStyle='#0d3b4acc';h.beginPath();h.arc(28,28,28,0,7);h.fill();h.translate(14,14);h.strokeStyle='#fff';h.lineWidth=4;h.lineCap=h.lineJoin='round';h.stroke(new Path2D('M17 5 8 14l9 9'))}
+  card.pic=null;if(!card.hidden){const p=$('pic'),s=getComputedStyle(p),f=parseFloat(s.fontSize),h=canvas(1,1).getContext('2d');p.style.animation='none';const[x,y,w]=box(p);p.style.animation='';h.font=`500 ${f}px ${FONT}`;const W=h.measureText(p.textContent).width+f*.2,i=canvas(W*r,f*1.5*r),j=i.getContext('2d');j.scale(r,r);j.fillStyle=INK;j.textAlign='center';j.fillText(p.textContent,W/2,line(j,p.textContent,f,0,f*.2,f*1.1,h.font));card.pic={i,x:x+w/2-W/2,y:y-f*.2,w:W,h:f*1.5}}
+}
+// One moment of the zoom. Drawn from the letters down to the video, so no outline has to be cut.
+function filmFrame(k,t){
+  const f=$('film'),g=f.getContext('2d'),r=f.width/WW,{p,a,X,Y,s,sm,g:o,...v}=path(k,t);
+  // the view never slides past the edge of the room
+  const qx=Math.min(s*X,Math.max(WW-s*(WW-X),v.qx)),qy=Math.min(s*Y,Math.max(HH-s*(HH-Y),v.qy)),tx=qx-s*X,ty=qy-s*Y;
+  g.setTransform(r,0,0,r,0,0);g.globalCompositeOperation='source-over';g.clearRect(0,0,WW,HH);
+  // only the part of a picture that is on screen
+  const blit=(c,z,x0,y0,w,h)=>{const l=Math.max(x0,-tx/s),u=Math.max(y0,-ty/s),R=Math.min(x0+w,(WW-tx)/s),B=Math.min(y0+h,(HH-ty)/s);if(R>l&&B>u)g.drawImage(c,(l-x0)*z,(u-y0)*z,(R-l)*z,(B-u)*z,l*s+tx,u*s+ty,(R-l)*s,(B-u)*s)};
+  blit(room,room.width/WW,0,0,WW,HH);
+  let q=shots[0];for(const c of shots)if(c.from&&s>=c.from)q=c;blit(q.c,q.r,q.x,q.y,q.w,q.h);
+  const m=stencil.m*o;g.globalCompositeOperation='destination-out';
+  if(t<1)g.drawImage(stencil.c,qx-m,qy-m,2*m,2*m);else g.clearRect(0,0,WW,HH);
+  g.globalCompositeOperation='destination-over';
+  g.drawImage(arrow,14,14,56,56);g.drawImage(strip.c,0,strip.y,WW,strip.h);
+  const xs=a.pts.map(p=>p[0]*o),ys=a.pts.map(p=>p[1]*o),l=Math.min(...xs),R=Math.max(...xs),n=Math.min(...ys),b=Math.max(...ys),w=sm(.72,1),
+    fit=(vw,vh)=>{const z=Math.max((R-l)/vw,(b-n)/vh,.002)*1.03;return[(qx+(l+R)/2-WW/2)*(1-w),(qy+(n+b)/2-HH/2)*(1-w),z*(1-w)+w]};
+  if(card.hidden){if(vid.videoWidth&&vid.readyState>1){const[x,y,z]=fit(...seen),W=parseFloat(vid.style.width)*z,H=parseFloat(vid.style.height)*z;g.drawImage(vid,WW/2+x-W/2,HH/2+y-H/2,W,H)}}
+  else if(card.pic){const[x,y,z]=fit(Math.min(WW,HH)*.8,Math.min(WW,HH)*.8),c=card.pic;g.drawImage(c.i,WW/2+x+(c.x-WW/2)*z,HH/2+y+(c.y-HH/2)*z,c.w*z,c.h*z)}
+  g.fillStyle=p.c;g.fillRect(0,0,WW,HH);g.globalCompositeOperation='source-over';
+}
+// Runs the zoom on the film. If frames come slowly, the moving picture gets a little softer at once.
+async function filmZoom(k,a,b,ms){
+  const f=$('film'),next=()=>new Promise(r=>requestAnimationFrame(r)),gaps=[];
+  setFilm(k);filmFrame(k,a);f.style.display='block';await next();await next();
+  let last=await next();const t0=last;
+  for(;;){const now=await next(),u=Math.min(1,(now-t0)/ms);gaps.push(now-last);last=now;if(gaps.length>5&&fine>.5&&(gaps.at(-1)+gaps.at(-2)+gaps.at(-3)+gaps.at(-4))>104){fine=Math.max(.5,fine*.8);reel();gaps.length=0}filmFrame(k,a+(b-a)*u);if(u>=1)break}
+  if(b===1){await next();f.style.display='none'}
+}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 // ---- the words at bottom left and the emoji at bottom right. Picked in the caption studio; every number is a percentage of the screen's shorter side, except line, which is a percentage of the letter size. ----
 const CAPTION={land:{size:10,x:4,y:0,line:21,es:24,ex:5,ey:4},port:{size:8.5,x:4,y:4,line:19,es:25,ex:5,ey:5}};
@@ -445,7 +514,7 @@ function label(){
   const sx=(W-seen[0])/2,sy=(H-seen[1])/2,beside=sx>=box+v.ex*m*1.5,X=beside?0:sx,Y=sy>=box+v.ey*m*1.5?0:sy;
   Object.assign(e.style,{right:X+v.ex*m+'px',bottom:Y+v.ey*m+'px',width:box+'px',height:box+'px',fontSize:v.es*m+'px'});
   Object.assign(t.style,{left:X+v.x*m+'px',bottom:Y+v.y*m+'px',fontSize:v.size*m+'px'});t.style.setProperty('--o',v.line/100+'em');
-  const free=beside?sx-v.x*m:W-2*X-v.x*m-(e.hidden?v.x*m:v.ex*m+box+2*m);if(t.offsetWidth>free)t.style.fontSize=v.size*m*free/t.offsetWidth+'px'; // long words get smaller instead of touching the emoji
+  const free=beside?sx-v.x*m:W-2*X-v.x*m-(e.hidden?v.x*m:v.ex*m+box+2*m);if(t.offsetWidth>free)t.style.fontSize=v.size*m*free/t.offsetWidth+'px';if($('film').style.display==='block')lettering($('film').width/WW); // long words get smaller instead of touching the emoji
 }
 let stop=null;
 const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.8;u.pitch=1.15;speechSynthesis.speak(u)}catch{}};
@@ -477,7 +546,7 @@ async function play(k,s=pick(k)){
   const gone=new Promise(r=>{stop=()=>{quit=true;r()}}),or=p=>Promise.race([p,gone]);
   show.style.setProperty('--c',pos[k].c);$('capt').textContent=$('capt').dataset.t=line;$('emo').textContent=pic;$('pic').textContent=song?'🎶':pic||s.w||k;$('pic').style.fontSize=song||pic?'':'min(17vmin,110px)';
   const face=v=>{$('card').hidden=v;vid.hidden=!v;$('emo').hidden=!v||!pic;label()}; // without a video, the big picture in the middle is the emoji
-  show.hidden=false;face(!!ready);$('pic').classList.toggle('wait',!!s.a&&!ready);$('gate').hidden=true;frame(k,0);
+  show.hidden=false;face(!!ready);$('pic').classList.toggle('wait',!!s.a&&!ready);$('gate').hidden=true;if(film)$('film').style.display='none';else frame(k,0);
   vid.onended=vid.onerror=null;vid.onloadedmetadata=label;
   let primed=null;
   if(s.a){vid.src=ready||HUSH;primed=vid.play().then(()=>{if(!arrived&&ready){vid.pause();if(vid.currentTime>.05)return new Promise(r=>{vid.onseeked=r;vid.currentTime=0})}}).catch(()=>{})}
@@ -495,8 +564,8 @@ async function play(k,s=pick(k)){
     else{say(line);await or(wait(3000))}
   }
   vid.pause();try{speechSynthesis.cancel()}catch{}
-  draw();await zoom(k,1,0);
-  show.hidden=true;vid.onloadedmetadata=vid.onseeked=null;vid.removeAttribute('src');vid.load();free(k);prep(k);stop=null;$('gate').hidden=false;settle();
+  if(!film||drawnAt!==size())draw();await zoom(k,1,0);
+  show.hidden=true;vid.onloadedmetadata=vid.onseeked=null;vid.removeAttribute('src');vid.load();free(k);prep(k);stop=null;$('gate').hidden=false;$('cam')?.removeAttribute('transform');room.style.transform='';show.style.clipPath=vid.style.transform=card.style.transform='none';$('film').style.display='none';
   busy=false;nudge();
 }
 // ---- the sign: the letters dance while the song plays. Other taps wait; tapping the sign again stops it. ----
@@ -633,7 +702,7 @@ async function store(k,s,f,fresh){
   }catch(x){delete s.p;tell('Not saved. '+(x?.message||'Something went wrong.')+' ')}
 }
 
-draw();nudge();const ro=new ResizeObserver(()=>{if(!busy)draw();else{label();const t=setInterval(()=>{if(!busy){clearInterval(t);draw()}},300)}});ro.observe($('stage'));
+draw();nudge();const ro=new ResizeObserver(()=>{if(!busy||world.classList.contains('sing'))draw();else{label();const t=setInterval(()=>{if(!busy){clearInterval(t);draw()}},300)}});ro.observe($('stage'));
 // ---- load a zip (or loose clips named like "A Apple.mp4") ----
 async function openZip(f){
   const tail=f.slice(Math.max(0,f.size-66000)),t=new Uint8Array(await tail.arrayBuffer()),d=new DataView(t.buffer);let e=t.length-22;
@@ -707,7 +776,7 @@ if(apple)$('how').textContent='In Safari, tap Share, then Add to Home Screen. Op
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});
 $('install').onclick=async()=>{ask?.prompt();await ask?.userChoice;ask=null;$('install').hidden=true};
 addEventListener('appinstalled',()=>{$('inst').hidden=true});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet. Version 10.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet. Version 11.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
 else $('off').textContent='This browser cannot play offline.';
 
 (async()=>{

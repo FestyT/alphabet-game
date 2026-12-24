@@ -1,6 +1,6 @@
 {
-  "name": "Alphabet hills",
-  "short_name": "Alphabet",
+  "name": "Alphabet Game",
+  "short_name": "Alphabet Game",
   "description": "Tap a letter, zoom through its window.",
   "start_url": "./",
   "scope": "./",

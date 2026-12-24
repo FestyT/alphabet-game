@@ -776,14 +776,14 @@ if(apple)$('how').textContent='In Safari, tap Share, then Add to Home Screen. Op
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('install').hidden=false});
 $('install').onclick=async()=>{ask?.prompt();await ask?.userChoice;ask=null;$('install').hidden=true};
 addEventListener('appinstalled',()=>{$('inst').hidden=true});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet. Version 11.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready to play without internet. Version 12.'}).catch(()=>{$('off').textContent='Offline play is not set up yet. The game needs an https address.'});
 else $('off').textContent='This browser cannot play offline.';
 
 (async()=>{
   try{const got={};for(const v of await tx('meta','readonly',o=>o.getAll()))got[v.k]=v.slots;take(got);ready=true;state('To change a letter, edit its words or videos below.')}
   catch{state('This browser is not allowing storage. Turn off private browsing and try again.',true)}
   await warm();if(!busy)draw();if(!$('setup').hidden)render();
-  if(!alone&&!ALL.some(k=>data[k].some(s=>s.a)))open();
+  if((ready||!alone)&&!ALL.some(k=>data[k].some(s=>s.a)))open(); // no videos yet: start on the Grown-ups screen, from the icon too
 })();
 }
 </script>

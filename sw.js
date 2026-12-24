@@ -1,6 +1,6 @@
 // Keeps the game's own files on the device so it opens without internet.
 // Change the version when you change any file, so devices pick it up.
-const V = 'alphabet-11';
+const V = 'alphabet-12';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 // The letters' font comes from Google Fonts once, while online, and is kept too. Without it the game still works, in the device's own font.
 const FONT = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&display=swap';
